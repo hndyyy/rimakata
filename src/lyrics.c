@@ -204,28 +204,45 @@ static void note_path(char *out, size_t size, const char *song, const char *kind
 /* *settled: these have times, or were chosen by hand, so there is nothing to look for. */
 static lrc *on_card(const char *song, bool *settled)
 {
+    /* Where to look for a .lrc beside the song: same name, same name in capitals, and a lyrics/ subfolder. */
     static const char *const beside[] = {"%s.lrc", "%s.LRC"};
-    char note[700], path[1100], stem[1024];
+    char note[700], path[1200], stem[1024], dir[1024];
     lrc *l = NULL;
+    /* 1. What was chosen by hand, from the menu of files that are on the card. */
     note_path(note, sizeof(note), song, "pilih");
     char *choice = read_file(note, 1023, NULL);
     if (choice)
         take_file(&l, choice);
     free(choice);
     *settled = l != NULL;
+    /* 2. Beside the song: <song>.lrc, <song>.LRC. */
     path_stem(stem, sizeof(stem), song);
     for (size_t i = 0; i < ARRAY_LEN(beside) && !*settled; ++i) {
         snprintf(path, sizeof(path), beside[i], stem);
         *settled = take_file(&l, path);
     }
+    /* 3. In a lyrics/ subfolder next to the song: <dir>/lyrics/<name>.lrc. */
+    if (!*settled) {
+        snprintf(dir, sizeof(dir), "%s", stem);
+        char *slash = strrchr(dir, '/');
+        if (slash) {
+            *slash = '\0';
+            const char *base = slash + 1;
+            snprintf(path, sizeof(path), "%s/lyrics/%s.lrc", dir, base);
+            *settled = take_file(&l, path);
+        }
+    }
+    /* 4. What was downloaded into the app's own folder. */
     note_path(note, sizeof(note), song, "lrc");
     if (!*settled)
         *settled = take_file(&l, note);
+    /* 5. Words embedded in the tags. */
     char *inside = *settled ? NULL : tags_lyrics(song);
     if (inside)
         *settled = take(&l, inside, strlen(inside));
+    /* 6. What the internet had, as plain text, for want of something better. */
     note_path(note, sizeof(note), song, "txt");
-    if (!l) /* what the internet had, for want of something better */
+    if (!l)
         take_file(&l, note);
     return l;
 }

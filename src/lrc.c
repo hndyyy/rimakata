@@ -257,6 +257,7 @@ lrc *lrc_parse(const char *data, size_t length)
             text_clean(copy, size + 2 - used, words);
             size_t clean = strlen(copy);
             letters += clean;
+            used += clean + 1;
             bool same_bytes = clean == n;
             for (int i = first; i < count; ++i) {
                 lines[i].text = copy;
