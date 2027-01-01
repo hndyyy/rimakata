@@ -167,14 +167,14 @@ static int talk(const http_server *server, const char *path, size_t most, char *
     }
     if (*stop) /* nobody wants it any more, or it isn't allowed any more: then it isn't sent */
         goto done;
-    char request[4200], extra[600] = "";
+    char request[4200], head_extra[600] = "";
     if (auth)
-        snprintf(extra, sizeof(extra), "%s\r\n", auth);
+        snprintf(head_extra, sizeof(head_extra), "%s\r\n", auth);
     if (payload) /* a body is sent whole, so its length is known before */
-        snprintf(extra + strlen(extra), sizeof(extra) - strlen(extra), "Content-Type: application/json\r\nContent-Length: %zu\r\n", strlen(payload));
+        snprintf(head_extra + strlen(head_extra), sizeof(head_extra) - strlen(head_extra), "Content-Type: application/json\r\nContent-Length: %zu\r\n", strlen(payload));
     int length = snprintf(request, sizeof(request),
                           "%s %s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Rimakata/" RK_VERSION "\r\nAccept: %s\r\n%s"
-                          "Connection: close\r\n\r\n%s", method, server->base, path, server->host, server->accept ? server->accept : "application/json", extra,
+                          "Connection: close\r\n\r\n%s", method, server->base, path, server->host, server->accept ? server->accept : "application/json", head_extra,
                           payload ? payload : "");
     if (length < 0 || (size_t)length >= sizeof(request))
         goto done;
