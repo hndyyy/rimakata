@@ -142,7 +142,7 @@ int *stars_tracks(const library *lib, int least, int *count_out)
         return NULL;
     int n = 0;
     choice *all = malloc(sizeof(*all) * (size_t)(count + 1));
-    for (int i = all && i < lib->track_count; ++i) {
+    for (int i = 0; all && i < lib->track_count; ++i) {
         const rated *r = find(hash_text(lib->tracks[i].path));
         if (r && r->stars >= least)
             all[n++] = (choice){.when = r->when, .stars = r->stars, .track = i};
