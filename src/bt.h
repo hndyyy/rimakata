@@ -2,6 +2,7 @@
 #define RK_BT_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 /* Bluetooth headphones through the firmware's own BlueZ and BlueALSA. The launcher stops both when an app opens, so
  * bt.sh starts them again; what was paired on the Disc is known here too. */
