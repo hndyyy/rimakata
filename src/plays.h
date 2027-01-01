@@ -14,5 +14,8 @@ void plays_count(const char *song);
 int *plays_tracks(const library *lib, int most, unsigned int since, int *count);
 /* This moment, as a number that grows with every song that was heard. */
 unsigned int plays_now(void);
+/* The songs that weren't heard for at least that many days, and those that never were; in the order of the collection, at most
+ * `most` of them, for a list that fills itself. When the clock isn't known, only those that never were. Caller frees. */
+int *plays_cold(const library *lib, int days, int most, int *count);
 
 #endif

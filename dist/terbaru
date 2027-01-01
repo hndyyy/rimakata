@@ -1,70 +1,17 @@
-Rimakata 1.12.5
+Rimakata 1.12.2
 ddc3870d210057c7d1a9431bbf498bcc3396c24c50c7e1284922be440c0b7abb 1362 LISENSI.txt
 6d54adb342b3b133ba18386709720ddac78bea193e196785b39e6631293f4878 185 app.json
 fecbe87f63b92745e8655c1f5f578505ec00aa99b6bf7a2ac80ee3d1227abc8a 8229 bt.sh
 2c0687647f7212f311e7eb4bb2a13d782217b0bc468ff27dcc490fb5ff96129b 19365 icon.png
 0386217583403602be2afb311aca9f0b01d7da6bb3a4578793d5b9d2f7404293 35284 libdisc_hw.so.1
-c1db94a922108117ceec105003f87355f3047e857d138771bc0ea434ce9f63ba 2440500 rimakata
-09eb1bc528a756562785d29b286f0a724c31d9b13fb2d1176c873485299e8ed8 5595 wifi.sh
-#+1.12.5
-#+lock
-#+Wajah layar kunci|Jarum, sampul, atau piringan
-#+Lock screen faces|Hands, cover, or record
-#+锁屏样式|指针、封面或唱片
-#+鎖定畫面樣式|指針、封面或唱片
-#+screen
-#+Panel cepat|Tarik dari tepi atas layar
-#+Quick panel|Pull down from the top edge
-#+快捷面板|从屏幕顶部边缘下拉
-#+快捷面板|從螢幕頂端邊緣下拉
-#+language
-#+Zona waktu|Pilih menurut wilayahnya
-#+Time zone|Choose it by region
-#+时区|按地区选择
-#+時區|依地區選擇
-#+wifi
-#+Wi-Fi lebih cepat|Mencoba yang terakhir dulu
-#+Faster Wi-Fi|Tries the last network first
-#+Wi-Fi 连接更快|先尝试上次的网络
-#+Wi-Fi 連線更快|先嘗試上次的網路
-#+clock
-#+Jam meja|Menyala saat diisi daya
-#+Desk clock|Stays on while charging
-#+桌面时钟|充电时保持亮屏
-#+桌面時鐘|充電時保持亮起
-#+1.12.4
-#+download
-#+Unduh tanpa menunggu|Terjemahan, walau ganti lagu
-#+Get it without waiting|Translations come meanwhile
-#+后台下载翻译|切换歌曲也会继续
-#+背景下載翻譯|切換歌曲也會繼續
-#+clock
-#+Jatah terjemahan|Habis? Disebut kapan ada lagi
-#+Translation limit|Says when there are more
-#+翻译额度|用完时显示何时恢复
-#+翻譯額度|用完時顯示何時恢復
-#+bluetooth
-#+Bluetooth tanpa jeda|Juga bila sample rate berbeda
-#+Bluetooth without gaps|Even if sample rates differ
-#+蓝牙无缝播放|采样率不同也不停顿
-#+藍牙無縫播放|取樣率不同也不停頓
-#+1.12.3
-#+language
-#+Pilih terjemahan|Satu ketuk di layar lirik
-#+Choose translation|One tap on the lyrics page
-#+选择翻译|在歌词页面点一下
-#+選擇翻譯|在歌詞頁面點一下
-#+download
-#+Unduh per lagu|Lalu tampil tanpa Wi-Fi
-#+Get it song by song|Then shown without Wi-Fi
-#+按歌曲下载|之后无需 Wi-Fi 即可显示
-#+按歌曲下載|之後無需 Wi-Fi 即可顯示
+aeb22f493b460178ba8abc912212a2046b16ee387ef5497db39744f14a69401a 2385876 rimakata
+bcbe85b27390df7dcf289e1f6e6264a412279dc137ea9b38ae41c69f9888a35e 2398 wifi.sh
 #+1.12.2
 #+language
-#+Terjemahan online|Di bawah tiap baris lirik
-#+Online translation|Below each line of lyrics
-#+在线翻译|显示在每行歌词下方
-#+線上翻譯|顯示在每行歌詞下方
+#+Terjemahan online|Nyalakan di menu lirik
+#+Online translation|Turn it on in the lyrics menu
+#+在线翻译|在歌词菜单中开启
+#+線上翻譯|在歌詞選單中開啟
 #+clock
 #+Jatahnya terbatas|Sekitar 7 lagu sehari
 #+A daily limit|About 7 songs a day
@@ -86,4 +33,62 @@ c1db94a922108117ceec105003f87355f3047e857d138771bc0ea434ce9f63ba 2440500 rimakat
 #+Bluetooth switch|A double tap counts as one
 #+蓝牙开关|连点两下只算一次
 #+藍牙開關|連點兩下只算一次
-tanda MEQCICeoJ/eX9Z6T09djvYRRBhjgdak6LPr2G8AYxc2fctHkAiAMQmFv4VsBluzDFnuXyQjbsF2/WqTkABsoNJ2QK/Bsvw==
+#+1.12.0
+#+headphones
+#+Tombol di headphone|Putar, jeda, dan ganti lagu
+#+Headphone buttons|Play, pause, and skip songs
+#+耳机按键|播放、暂停和切换歌曲
+#+耳機按鍵|播放、暫停和切換歌曲
+#+calendar
+#+Rangkuman bulanan|Artis dan lagu terfavorit
+#+Monthly summary|Your top artists and songs
+#+每月总结|最常听的艺术家和歌曲
+#+每月總結|最常聽的藝人和歌曲
+#+settings
+#+Pengaturan lebih ringkas|Yang sering dipakai di atas
+#+Shorter settings|What you use most is on top
+#+设置更简洁|常用的放在最上面
+#+設定更簡潔|常用的放在最上面
+#+search
+#+Cari walau salah ketik|Lagunya tetap ketemu
+#+Search forgives typos|It still finds the song
+#+搜索容错|打错字也能找到
+#+搜尋容錯|打錯字也能找到
+#+battery
+#+Pemakaian baterai|Berapa persen tiap jam
+#+Battery use|How many percent per hour
+#+耗电情况|每小时消耗的百分比
+#+耗電情況|每小時消耗的百分比
+#+notice
+#+Kabar versi baru|Nyalakan di Lirik & internet
+#+News of updates|Turn on in Lyrics & internet
+#+新版本提醒|在“歌词与网络”中开启
+#+新版本提醒|在「歌詞與網路」中開啟
+#+1.11.0
+#+keyboard
+#+Papan ketik QWERTY|Huruf yang ditekan terlihat
+#+QWERTY keyboard|See each letter you press
+#+QWERTY 键盘|按下时显示字母
+#+QWERTY 鍵盤|按下時顯示字母
+#+edit
+#+Perbaiki di tengah teks|Ketuk atau geser ketikannya
+#+Fix text in the middle|Tap or slide what you typed
+#+可在中间修改文字|点按或滑动已输入的文字
+#+可在中間修改文字|點按或滑動已輸入的文字
+#+1.10.0
+#+night
+#+Mode malam|Layar redup menurut jam
+#+Night mode|A dim screen by the clock
+#+夜间模式|按时间调暗屏幕
+#+夜間模式|依時間調暗螢幕
+#+size
+#+Huruf menu besar|Lebih mudah dibaca
+#+Larger menu text|Easier to read
+#+大号菜单字|看得更清楚
+#+大號選單字|看得更清楚
+#+sort
+#+Urutan album dan lagu|Nama, artis, tahun, terbaru
+#+Sort albums and songs|Name, artist, year, newest
+#+专辑和歌曲排序|名称、艺术家、年份、最新
+#+專輯和歌曲排序|名稱、藝人、年份、最新
+tanda MEYCIQCZ3/IXXr3Wtf8/Dn1Z1MNevnlQ+poVbN9jIoe7AP5xqwIhALrYOrCB5qN+O5qHE6PuRZj70iqzEJn99P+QTiCTn/jl

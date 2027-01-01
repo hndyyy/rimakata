@@ -15,7 +15,6 @@
 #include "decoder.h"
 #include "eq.h"
 #include "guard.h"
-#include "rate.h"
 #include "util.h"
 
 #define BLOCK 2048
@@ -51,7 +50,6 @@ static struct {
     ao_kind way;          /* and for which way out */
     char follows[1024];   /* the song it was told comes next */
     unsigned int rate, out_rate, step; /* step: whole-number upsampling for unusual rates */
-    bool fitted;                       /* or it is changed to the only rate the headphones take */
     int64_t base, written;             /* frames at out_rate */
     float gain;
     int32_t last[2];
@@ -65,8 +63,6 @@ static struct {
     player_status fresh; /* what to say about the new one from its first sound on */
 } song;
 
-static bool learned; /* only now is it known how fast it goes out, and a page may be about that */
-
 static void publish(player_state state, bool with_position)
 {
     pthread_mutex_lock(&lock);
@@ -74,8 +70,7 @@ static void publish(player_state state, bool with_position)
         pthread_mutex_unlock(&lock);
         return;
     }
-    bool changed = seen.state != state || learned;
-    learned = false;
+    bool changed = seen.state != state;
     seen.state = state;
     if (with_position && song.out_rate && !ask.seek) {
         int64_t end = song.base + song.written, heard = end - ao_delay() - song.replay;
@@ -88,15 +83,13 @@ static void publish(player_state state, bool with_position)
                 song.crossing = false;
                 seen.duration_ms = song.fresh.duration_ms;
                 seen.raised = song.fresh.raised;
-                seen.fitted = song.fresh.fitted;
                 seen.gain_db = song.fresh.gain_db;
                 seen.song = song.fresh.song;
                 ++seen.turns;
                 changed = true;
             }
             seen.position_ms = heard < 0 ? 0 : (int32_t)(heard * 1000 / song.out_rate);
-            /* Until the first sound the place waits as well: ahead of it, it would only have to go back. */
-            seen_limit_ms = heard < 0 || !ao_begun() ? seen.position_ms : (int32_t)(end * 1000 / song.out_rate);
+            seen_limit_ms = (int32_t)(end * 1000 / song.out_rate);
         }
         seen_at = now_ms();
     }
@@ -122,43 +115,29 @@ static unsigned int output_rate(unsigned int rate)
     return 0;
 }
 
-static int32_t with_gain(int64_t v)
-{
-    if (song.gain == 1.0f)
-        return (int32_t)v;
-    double g = (double)v * song.gain;
-    return g > INT32_MAX ? INT32_MAX : g < INT32_MIN ? INT32_MIN : (int32_t)g;
-}
-
 /* Reads and prepares one block at the output rate. >0 frames, 0 nothing yet, -1 end. */
 static int next_block(int32_t *out)
 {
     static int32_t in[BLOCK * 2];
-    int n = 0, made = 0;
-    while (song.fitted && !made) { /* the first frames only show what is around those that come out later */
-        n = decoder_read(in, rate_room(BLOCK));
-        if (n <= 0)
-            return n;
-        for (int i = 0; i < n * 2; ++i)
-            in[i] = with_gain(in[i]);
-        made = rate_run(in, n, out);
+    int n = decoder_read(in, BLOCK / (int)song.step);
+    if (n <= 0)
+        return n;
+    int32_t *o = out;
+    for (int i = 0; i < n; ++i) {
+        for (unsigned int k = 1; k <= song.step; ++k)
+            for (int c = 0; c < 2; ++c) {
+                int64_t v = song.last[c] + ((int64_t)in[i * 2 + c] - song.last[c]) * k / song.step;
+                if (song.gain != 1.0f) {
+                    double g = (double)v * song.gain;
+                    v = g > INT32_MAX ? INT32_MAX : g < INT32_MIN ? INT32_MIN : (int64_t)g;
+                }
+                *o++ = (int32_t)v;
+            }
+        song.last[0] = in[i * 2];
+        song.last[1] = in[i * 2 + 1];
     }
-    if (!song.fitted) {
-        n = decoder_read(in, BLOCK / (int)song.step);
-        if (n <= 0)
-            return n;
-        int32_t *o = out;
-        for (int i = 0; i < n; ++i) {
-            for (unsigned int k = 1; k <= song.step; ++k)
-                for (int c = 0; c < 2; ++c)
-                    *o++ = with_gain(song.last[c] + ((int64_t)in[i * 2 + c] - song.last[c]) * k / song.step);
-            song.last[0] = in[i * 2];
-            song.last[1] = in[i * 2 + 1];
-        }
-        made = n * (int)song.step;
-    }
-    eq_run(out, (unsigned int)made);
-    return made;
+    eq_run(out, (unsigned int)n * song.step);
+    return n * (int)song.step;
 }
 
 /* fresh: just opened, so already at the start. Not every format takes a jump well, so none is made then. */
@@ -169,7 +148,6 @@ static void go_to(int32_t position_ms, bool fresh)
     song.done = false;
     song.written = 0;
     song.last[0] = song.last[1] = 0;
-    rate_reset();
     eq_reset();
     song.base = position_ms > 0 ? (int64_t)position_ms * song.out_rate / 1000 : 0;
     if (position_ms > 0 || !fresh)
@@ -190,86 +168,36 @@ static bool remember(unsigned int frames)
     return true;
 }
 
-/* The way out takes so many frames in a second: how the song comes to have as many. */
-static bool suit(unsigned int out, bool fitted)
+/* Whether the loudness of the tags is used, and what is added to every song: both come from the settings, and the songs are
+ * played at what comes of it. */
+static bool replay_gain = true;
+static float preamp = 1;
+
+void player_gain(bool from_tags, double preamp_db)
 {
-    bool ok = !fitted || rate_set(song.rate, out);
-    song.out_rate = out;
-    song.fitted = fitted && ok; /* without a filter nothing may go through it */
-    song.step = fitted ? 1 : out / song.rate;
-    song.fresh.raised = (int)song.step;
-    song.fresh.fitted = song.fitted;
-    return ok;
+    replay_gain = from_tags;
+    preamp_db = preamp_db > 12 ? 12 : preamp_db < -12 ? -12 : preamp_db;
+    preamp = (float)pow(10, preamp_db / 20);
 }
 
-typedef enum { NO_WAY, SAME_RATE, OTHER_RATE } way_out;
-
-/* The way out for this song. Only headphones may turn out to have another rate than the one asked for. Then the place in the song, which
- * is counted in frames of the way out, is counted anew; what was made for the old rate and not heard yet is read from the song again. */
-static way_out open_out(void)
-{
-    if (!ao_open(output_rate(song.rate)) || !remember(ao_buffer()))
-        return NO_WAY;
-    unsigned int is = ao_rate(), was = song.out_rate;
-    bool fitted = ao_fixed() && is != song.rate, same = is == was && fitted == song.fitted;
-    if (!same) {
-        int64_t sent = song.base + song.written;
-        int32_t heard = (int32_t)((sent - song.replay) * 1000 / was);
-        if (!suit(is, fitted)) {
-            ao_close(); /* so that nothing is sent there as it is */
-            return NO_WAY;
-        }
-        eq_rate(is);
-        song.base = sent * is / was;
-        song.written = 0;
-        if (song.replay)
-            go_to(heard, false);
-    }
-    pthread_mutex_lock(&lock); /* nobody may see the way it goes now with the rate of the one before */
-    learned = learned || !ao_arrived() || seen.out_rate != (int)is;
-    seen.out_rate = (int)is;
-    if (!song.crossing) {
-        seen.raised = song.fresh.raised;
-        seen.fitted = fitted;
-    }
-    ao_arrive();
-    pthread_mutex_unlock(&lock);
-    return same ? SAME_RATE : OTHER_RATE;
-}
-
+/* out_rate is known already. */
 static void use_info(const decoder_info *info)
 {
     song.rate = (unsigned int)info->rate;
-    song.gain = info->gain_db != 0 ? powf(10, info->gain_db / 20) : 1;
+    song.step = song.out_rate / song.rate;
+    song.gain = replay_gain && info->gain_db != 0 ? powf(10, info->gain_db / 20) : 1;
     /* Never push a loud song into clipping. */
     if (song.gain > 1 && song.gain * (info->peak > 0 ? info->peak : 1) > 1)
         song.gain = info->peak > 0 && info->peak < 1 ? 1 / info->peak : 1;
+    song.gain *= preamp;
+    if (song.gain > 4) /* nothing becomes four times as loud, whatever the settings say */
+        song.gain = 4;
+    else if (song.gain < 0.25f)
+        song.gain = 0.25f;
     song.follows[0] = '\0';
     song.fresh.duration_ms = info->duration_ms;
+    song.fresh.raised = (int)song.step;
     song.fresh.gain_db = song.gain == 1 ? 0 : 20 * log10f(song.gain);
-}
-
-static bool send(const int32_t *frames, unsigned int count)
-{
-    if (!ao_write(frames, count))
-        return false;
-    for (unsigned int i = 0; i < count && song.recent_size; ++i) {
-        memcpy(song.recent + song.recent_at * 2, frames + i * 2, 8);
-        song.recent_at = (song.recent_at + 1) % song.recent_size;
-    }
-    return true;
-}
-
-/* Nothing of the same kind follows: the last thousandth of a second, which was still waiting for what is behind it. */
-static void send_rest(void)
-{
-    static int32_t rest[RATE_MOST * 2];
-    int n = song.fitted ? rate_end(rest) : 0;
-    if (n <= 0)
-        return;
-    eq_run(rest, (unsigned int)n);
-    if (send(rest, (unsigned int)n))
-        song.written += n;
 }
 
 /* The song is read to its end, but about half a second of it is still to be heard: time enough to open the next one and
@@ -295,24 +223,15 @@ static bool go_on(char *path, size_t size)
     bool narrow = song.remade ? song.narrow : way == AO_WIRELESS;
     if (!decoder_open(next, narrow, &info))
         return false;
-    unsigned int out = output_rate((unsigned int)info.rate);
-    if (!out || (out != song.out_rate && !ao_fixed())) {
+    if (output_rate((unsigned int)info.rate) != song.out_rate) {
         decoder_close();
         return false;
     }
-    bool alike = song.rate == (unsigned int)info.rate; /* then even their frames are worked out as those of one song */
-    if (!alike)
-        send_rest();
     song.open = true;
     song.remade = info.remade;
     song.narrow = narrow;
     song.way = way;
     use_info(&info);
-    if (!alike && !suit(song.out_rate, ao_fixed() && song.rate != song.out_rate)) {
-        decoder_close();
-        song.open = false;
-        return false;
-    }
     song.fresh.song = hash_text(next);
     song.old_ms = (int32_t)((song.base + song.written) * 1000 / song.out_rate);
     song.base = song.written = 0;
@@ -323,7 +242,8 @@ static bool go_on(char *path, size_t size)
     if (!ao_delay()) { /* it took so long that the sound ran dry: a fresh start, like any first song. If that fails, so does the next write */
         guard_soon("player: that was too long, the sound starts again");
         ao_stop();
-        open_out();
+        if (ao_open(song.out_rate))
+            remember(ao_buffer());
     }
     return true;
 }
@@ -343,21 +263,20 @@ static player_state open_as(const char *path, int32_t position_ms, ao_kind way, 
         note("song failed: %s | no output for %d Hz", path_name(path), info.rate);
         return PLAYER_BAD_FILE;
     }
+    song.out_rate = out;
     use_info(&info);
-    suit(out, false);
     eq_rate(out);
     if (info.duration_ms > 0 && position_ms >= info.duration_ms)
         position_ms = 0;
     pthread_mutex_lock(&lock);
     if (!ask.play)
         seen.duration_ms = info.duration_ms;
-    seen.out_rate = way == AO_WIRELESS ? 0 : (int)out; /* headphones may have a rate of their own */
+    seen.out_rate = (int)out;
     seen.raised = song.fresh.raised;
-    seen.fitted = false;
     seen.gain_db = song.fresh.gain_db;
     seen.song = hash_text(path);
     pthread_mutex_unlock(&lock);
-    if (open_out() == NO_WAY)
+    if (!ao_open(out) || !remember(ao_buffer()))
         return PLAYER_BAD_AUDIO;
     go_to(position_ms, true);
     return PLAYER_PLAYING;
@@ -370,6 +289,17 @@ static player_state open_song(const char *path, int32_t position_ms)
     if (state == PLAYER_BAD_AUDIO && song.remade && !song.narrow) /* a small DAC may not take 176.4 kHz, but all take 44.1 */
         state = open_as(path, position_ms, way, true);
     return state;
+}
+
+static bool send(const int32_t *frames, unsigned int count)
+{
+    if (!ao_write(frames, count))
+        return false;
+    for (unsigned int i = 0; i < count && song.recent_size; ++i) {
+        memcpy(song.recent + song.recent_at * 2, frames + i * 2, 8);
+        song.recent_at = (song.recent_at + 1) % song.recent_size;
+    }
+    return true;
 }
 
 /* Keeps the frames that were cut off, so nothing is lost when the song goes on. */
@@ -506,7 +436,7 @@ static void *run(void *unused)
                 empty = 0;
                 state = paused ? PLAYER_PAUSED : PLAYER_PLAYING;
                 if (!paused) {
-                    if (open_out() == NO_WAY)
+                    if (!ao_open(song.out_rate) || !remember(ao_buffer()))
                         state = PLAYER_BAD_AUDIO;
                     sleeping = false;
                 }
@@ -521,7 +451,7 @@ static void *run(void *unused)
             publish(state, true);
         } else if (set && !paused && state == PLAYER_PAUSED) {
             guard_soon("player: goes on at %d ms", place());
-            state = open_out() != NO_WAY && replay() ? PLAYER_PLAYING : PLAYER_BAD_AUDIO;
+            state = ao_open(song.out_rate) && remember(ao_buffer()) && replay() ? PLAYER_PLAYING : PLAYER_BAD_AUDIO;
             sleeping = false;
             publish(state, state == PLAYER_PLAYING);
         }
@@ -544,12 +474,7 @@ static void *run(void *unused)
             if (!send(block, (unsigned int)n)) {
                 /* One fresh start covers a hiccup; a second failure is shown. */
                 ao_close();
-                way_out way = open_out();
-                if (way == OTHER_RATE) { /* the block is of no use there */
-                    go_to(place(), false);
-                    continue;
-                }
-                if (way == NO_WAY || !send(block, (unsigned int)n)) {
+                if (!ao_open(song.out_rate) || !remember(ao_buffer()) || !send(block, (unsigned int)n)) {
                     state = PLAYER_BAD_AUDIO;
                     quiet_since = now_ms();
                     publish(state, false);
@@ -569,8 +494,6 @@ static void *run(void *unused)
                 empty = 0;
                 continue;
             }
-            if (!song.done)
-                send_rest();
             song.done = true;
             unsigned int left = ao_delay();
             publish(state, true);
@@ -588,7 +511,6 @@ static void *run(void *unused)
     }
     close_song();
     ao_close();
-    rate_free();
     free(song.recent);
     memset(&song, 0, sizeof(song));
     return NULL;
@@ -677,8 +599,6 @@ player_status player_get(void)
 {
     pthread_mutex_lock(&lock);
     player_status s = seen;
-    if (!ao_arrived())
-        s.out_rate = 0;
     if (s.state == PLAYER_PLAYING) {
         int64_t at = s.position_ms + (int64_t)(now_ms() - seen_at);
         s.position_ms = (int32_t)(at < seen_limit_ms ? at : seen_limit_ms > s.position_ms ? seen_limit_ms : s.position_ms);

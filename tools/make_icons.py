@@ -8,7 +8,7 @@ from fontTools.ttLib import TTFont
 names = """play_arrow pause skip_next skip_previous shuffle repeat repeat_one favorite favorite_border lyrics queue_music album person sell
 playlist_play playlist_add playlist_remove music_note settings more_horiz expand_more chevron_left add remove check check_circle wifi delete
 folder_open close backspace graphic_eq refresh logout language memory space_bar keyboard_capslock queue_play_next volume_up tune bluetooth headphones info share usb palette bedtime bolt hearing search all_inclusive lock travel_explore battery_std brightness_6 wallpaper timer thermostat battery_saver keyboard_arrow_up schedule whatshot format_size
-replay_15 forward_15 folder compare_arrows drag_handle undo swap_vert file_download remove_circle_outline history lightbulb sd_card edit sort dark_mode auto_awesome calendar_month keyboard notifications translate""".split()
+replay_15 forward_15 folder compare_arrows drag_handle undo swap_vert file_download remove_circle_outline history lightbulb sd_card edit sort dark_mode auto_awesome calendar_month keyboard notifications""".split()
 font, codes = sys.argv[1:3]
 table = dict(l.split() for l in open(codes))
 

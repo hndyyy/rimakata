@@ -7,7 +7,6 @@ typedef struct {
     int max_period;       /* pcm_open refuses longer periods; 0 = no limit */
     int pcm_open_fails, dac_open_fails, write_fails; /* how many times to fail */
     int no_delay;         /* the driver can't tell how much is waiting */
-    int coarse;           /* what was played is counted in steps of so many frames, as a DMA does; 0 = one by one */
     double speed;         /* of the sound chip against the system clock; 0 = the same */
     int runaway;          /* writes return at once, as if the sound were already played */
     long long silent;     /* frames that went to a PCM nobody hears */
@@ -20,7 +19,6 @@ typedef struct {
     int percent_left, percent_right; /* attenuation last set */
     int filter, dre;
     int screen, touch, screen_changes, touch_fails; /* how many times the touch panel refuses to sleep or wake */
-    int steps;              /* as many as the driver of the light knows; 0 = every percent */
     void (*on_light)(void); /* called when the light comes up, before anything else can be drawn */
     atomic_int card_ms;     /* how long the card takes until what was written is really on it */
     atomic_int crash_ms;    /* the same for the last words of a crash */

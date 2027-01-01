@@ -9,7 +9,7 @@ for i in $(seq 100); do [ -s "$R/port" ] && break; sleep 0.05; done
 # A simple stand-in for wifi.sh; the real one is tested by net.sh.
 cat > "$R/app/wifi.sh" <<W
 case \$1 in scan) touch "$R/radio"; sleep 0.4; printf 'aa:aa:aa:aa:aa:01\t2412\t-40\t[WPA2-PSK-CCMP][ESS]\tRumah\naa:aa:aa:aa:aa:02\t2412\t-60\t[ESS]\tKafe Sudut\naa:aa:aa:aa:aa:03\t2412\t-85\t[WPA2-PSK-CCMP][ESS]\tKantor 5G\naa:aa:aa:aa:aa:04\t2412\t-70\t[WPA2-EAP-CCMP][ESS]\tKampus\n';;
-up) touch "$R/radio"; sleep \$(cat "$R/wifi-lama" 2>/dev/null || echo 0.4); [ ! -f "$R/salah" ];; down) rm -f "$R/radio";; esac
+up) touch "$R/radio"; sleep 0.4; [ ! -f "$R/salah" ];; down) rm -f "$R/radio";; esac
 W
 # And one for bt.sh, with one known pair of headphones and one new one; with "bt-dua" there is a second pair that is known. "bt-jalur" says where
 # sound can go. As on the Disc, that way is gone at once when they are let go, and only later is the program done with it.

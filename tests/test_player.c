@@ -15,11 +15,8 @@
 #include "fake_hw.h"
 #include "player.h"
 #include "port.h"
-#include "rate.h"
 #include "util.h"
 
-extern atomic_bool test_no_filter;
-extern atomic_int test_filter_ms;
 static char dir[] = "/tmp/rimakata-putar-XXXXXX";
 static const char *song(const char *name, const char *fields)
 {
@@ -42,21 +39,6 @@ static bool wait_state(player_state s, int ms)
 static void rest(int ms) { for (uint64_t end = now_ms() + (uint64_t)ms, now; (now = now_ms()) < end;) usleep((useconds_t)(end - now) * 1000); }
 static bool near(int a, int b, int by) { return abs(a - b) <= by; }
 
-/* How unevenly the place in the song goes, read as often as can be: how far back, and how far ahead of the clock at once. It is told in whole
- * milliseconds, and the player may be held up between asking the card and looking at the clock: less than LITTLE is only that, and no screen shows it. */
-#define LITTLE 10
-typedef struct { int back, ahead; } steps;
-static steps watch(int ms)
-{
-    steps most = {0, 0}; uint64_t before = now_ms(), end = before + (uint64_t)ms; int32_t last = player_get().position_ms;
-    while (before < end) {
-        usleep(1000); uint64_t now = now_ms(); int32_t p = player_get().position_ms; int by = p - last, passed = (int)(now_ms() - before); last = p; before = now;
-        if (-by > most.back) most.back = -by;
-        if (by - passed > most.ahead) most.ahead = by - passed;
-    }
-    return most;
-}
-
 static void part_basic(void)
 {
     const char *a = song("a.flac", "ms=200000"), *b = song("b.flac", "ms=1200\nrate=44100");
@@ -64,9 +46,10 @@ static void part_basic(void)
     CHECK(player_get().state == PLAYER_OPENING);
     CHECK(wait_state(PLAYER_PLAYING, 1500));
     uint64_t t0 = now_ms(); int32_t p0 = player_get().position_ms;
-    steps by = watch(2000); int32_t last = player_get().position_ms;
+    int32_t last = p0; bool back = false;
+    while (now_ms() < t0 + 2000) { int32_t p = player_get().position_ms; back |= p < last; last = p; usleep(3000); }
     CHECK(near(last - p0, 2000, 60), "maju %d", last - p0);
-    CHECK(by.back < LITTLE && by.ahead < LITTLE, "mundur %d ms, melompat %d ms", by.back, by.ahead);
+    CHECK(!back);
     CHECK(near(last, (int)(hw.frames * 1000 / 48000), 40), "terdengar %lld", hw.frames * 1000 / 48000);
     CHECK(player_get().serial == serial && player_get().duration_ms == 200000 && hw.underruns == 0);
     /* Pause ten times: nothing lost, nothing repeated. */
@@ -101,27 +84,6 @@ static void part_basic(void)
     CHECK(near((int)(now_ms() - t0), 1200, 200), "%d ms", (int)(now_ms() - t0));
     CHECK(near((int)(hw.frames - before), 52920, 2 * 2048), "%lld", hw.frames - before);
 }
-/* The place in the song waits for the first sound, however long a slow card takes for that, and then goes on evenly: it never goes ahead only to
- * come back, and never stands still while there is sound. */
-static void part_awal(void)
-{
-    if (!getenv("RIMAKATA_ALSA")) { printf("tanpa RIMAKATA_ALSA\n"); exit(2); }
-    const char *slow = song("lambat.flac", "ms=90000\nslow=6"); hw.coarse = 240; player_play(slow, 0, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); steps by = watch(500);
-    CHECK(by.back < LITTLE && by.ahead < LITTLE && near(player_get().position_ms, 460, 60), "di awal lagu: mundur %d ms, melompat %d ms, sampai %d", by.back, by.ahead, player_get().position_ms);
-    player_seek(30000); by = watch(500); CHECK(by.back < LITTLE && by.ahead < LITTLE && near(player_get().position_ms, 30460, 60), "sesudah melompat: mundur %d ms, melompat %d ms, sampai %d", by.back, by.ahead, player_get().position_ms);
-    player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 700)); int32_t at = player_get().position_ms; player_pause(false); CHECK(wait_state(PLAYER_PLAYING, 700)); by = watch(500);
-    CHECK(by.back < LITTLE && by.ahead < LITTLE && near(player_get().position_ms, at + 500, 60), "sesudah jeda: mundur %d ms, melompat %d ms, dari %d sampai %d", by.back, by.ahead, at, player_get().position_ms);
-    /* Over Bluetooth it takes longest: the stream begins when it is full, or silence is ahead of the song, and the headphones hold some themselves. */
-    ao_alsa_library = getenv("RIMAKATA_ALSA"); void *lib = dlopen(ao_alsa_library, RTLD_NOW); if (!lib) exit(2);
-    int *extra = dlsym(lib, "fake_alsa_extra_ms"); ao_set_far_volume(100); hw.coarse = 0;
-    for (int i = 0; i < 4; ++i) {
-        *extra = i & 1 ? 150 : 0; if (i < 2) { ao_route(""); ao_route("AA:BB:CC:00:00:01"); } player_play(slow, 0, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); by = watch(700); steps then = watch(200);
-        CHECK(by.back < LITTLE && then.back < LITTLE && then.ahead < LITTLE && player_get().position_ms > 350 && player_get().position_ms < 900, "%s, %d ms di headphone: mundur %d ms, lalu mundur %d dan melompat %d ms, sampai %d", i < 2 ? "baru tersambung" : "sudah berjalan", *extra, by.back, then.back, then.ahead, player_get().position_ms);
-        player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900)); rest(200);
-    }
-    ao_route(""); player_stop(); dlclose(lib); player_start(NULL);
-}
-
 static void part_bad(void)
 {
     const char *a = song("a.flac", "ms=200000"), *cut = song("cut.flac", "ms=200000\ncut=700"), *zero = song("nol.flac", "ms=0");
@@ -172,10 +134,8 @@ static void part_units(void)
     rest(200); CHECK(near(hw.heard[1000], 90 * 48000 + 1000, 10), "%d", hw.heard[1000]);
     long long from = hw.frames; player_seek(30000); rest(400); CHECK(near(player_get().position_ms, 30300, 200), "%d", player_get().position_ms);
     CHECK(hw.frames > from);
-    /* At the sockets no song is changed to another rate: what they don't take gets each frame twice, with the middle between them, as ever. */
-    player_pause(true); wait_state(PLAYER_PAUSED, 700); rest(30); from = hw.frames;
-    player_play(up, 0, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(500); player_status p = player_get();
-    CHECK(near(p.position_ms, 500, 120) && p.raised == 2 && !p.fitted && p.out_rate == 44100 && hw.heard[from + 5000] == 2499 && hw.heard[from + 5001] == 2500, "%d ms, %d, %d, %d Hz, %d, %d", p.position_ms, p.raised, p.fitted, p.out_rate, hw.heard[from + 5000], hw.heard[from + 5001]);
+    player_play(up, 0, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(500);
+    CHECK(near(player_get().position_ms, 500, 120), "%d", player_get().position_ms);
     /* The ways a healthy song was refused, or could be, on a real Disc. */
     const char *odd[] = {song("tanpa-laju.flac", "ms=60000\nnorate=1"), song("mogok.flac", "ms=60000\nflaky=1"), song("awal.flac", "ms=60000\nstart=1"),
                          song("mono.flac", "ms=60000\nchannels=1"), song("mono2.flac", "ms=60000\nchannels=1\npairs=1"), song("hires.flac", "ms=60000\nrate=192000")};
@@ -251,7 +211,7 @@ static void part_bluetooth(void)
     player_play(other, 5000, false); CHECK(wait_state(PLAYER_PLAYING, 2000)); rest(300); CHECK(near(player_get().position_ms, 5100, 300) && player_get().duration_ms == 90000); player_pause(true); wait_state(PLAYER_PAUSED, 700); rest(900); player_seek(30000); rest(200); player_pause(false); rest(500); CHECK(near(player_get().position_ms, 30300, 300) && *again == once, "%d, dibuka %d kali", player_get().position_ms, *again - once);
     player_pause(true); rest(3400); CHECK(!*open); player_pause(false); CHECK(wait_state(PLAYER_PLAYING, 2000) && *open); /* but not for ever: that would cost the battery */
     player_play(a, 90000, false); CHECK(wait_state(PLAYER_PLAYING, 2000));
-    rest(200); player_play(hires, 0, false); CHECK(wait_state(PLAYER_PLAYING, 2000)); rest(300); /* the silence that was on its way comes first */ p0 = player_get().position_ms; rest(800); CHECK(near(player_get().position_ms - p0, 800, 100), "%d", player_get().position_ms - p0); CHECK(player_get().out_rate == 48000 && player_get().fitted, "%d Hz", player_get().out_rate);
+    rest(200); player_play(hires, 0, false); CHECK(wait_state(PLAYER_PLAYING, 2000)); p0 = player_get().position_ms; rest(800); CHECK(near(player_get().position_ms - p0, 800, 100), "%d", player_get().position_ms - p0);
     /* A stream that ran dry goes on, without stopping the music or starting the headphones anew. */
     int *dry = dlsym(lib, "fake_alsa_ran_dry"), *prepared = dlsym(lib, "fake_alsa_prepared"), *times = dlsym(lib, "fake_alsa_opens"); int before = *times; *prepared = 0;
     for (int i = 0; i < 3; ++i) { *dry = 1; f0 = *far; rest(900); CHECK(!*dry && *prepared == i + 1 && *far - f0 > 20000 && player_get().state == PLAYER_PLAYING, "%d %d %lld", *dry, *prepared, *far - f0); }
@@ -537,9 +497,9 @@ static void part_dsd(void)
       player_play(x, 0, false); player_next(y); from = hw.frames; CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(900); CHECK(player_get().song == hash_text(y) && player_get().state == PLAYER_PLAYING); int jump = 0; for (long long i = from + 20000; i < from + 150000 && i < hw.frames && i < hw.heard_room; ++i) { int d = abs(hw.heard[i] / 2 - hw.heard[i - 1] / 2); jump = d > jump ? d : jump; } CHECK(jump < 1 << 24 && jump > 1 << 20, "loncatan %.3f, %lld dari %lld", jump / 1073741824.0, from, hw.frames); }
     /* To the headphones in the middle of a song, and back: the place stays, the rate changes. */
     player_play(a, 1000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(200); ao_route("AA:BB:CC:00:00:01"); player_seek(2000); rest(900); long long f0 = *far; *peak = 0; rest(500);
-    CHECK(player_get().out_rate == 48000 && player_get().fitted && player_get().state == PLAYER_PLAYING && near(player_get().position_ms, 3200, 300) && near((int)(*far - f0), 24000, 4000), "%d Hz, %d ms, %lld", player_get().out_rate, player_get().position_ms, *far - f0); CHECK(near(*peak, 16384, 100), "%d", *peak);
-    player_seek(1000); rest(200); CHECK(player_get().out_rate == 48000 && near(player_get().position_ms, 1100, 250)); int o = *opens;
-    player_play(flac, 0, false); player_next(brief); CHECK(wait_state(PLAYER_PLAYING, 1500)); CHECK(wait_turn(3, 2500) && *opens == o && player_get().out_rate == 48000, "%d kali", *opens - o); /* no break */
+    CHECK(player_get().out_rate == 44100 && player_get().state == PLAYER_PLAYING && near(player_get().position_ms, 3200, 300) && near((int)(*far - f0), 22050, 4000), "%d Hz, %d ms, %lld", player_get().out_rate, player_get().position_ms, *far - f0); CHECK(near(*peak, 16384, 100), "%d", *peak);
+    player_seek(1000); rest(200); CHECK(player_get().out_rate == 44100 && near(player_get().position_ms, 1100, 250)); int o = *opens;
+    player_play(flac, 0, false); player_next(brief); CHECK(wait_state(PLAYER_PLAYING, 1500)); CHECK(wait_turn(3, 2500) && *opens == o && player_get().out_rate == 44100, "%d kali", *opens - o); /* both at 44.1: no break */
     player_play(a, 1000, true); CHECK(wait_state(PLAYER_PAUSED, 1500)); ao_route(""); player_seek(1500); rest(100); CHECK(player_get().state == PLAYER_PAUSED && player_get().position_ms == 1500 && player_get().out_rate == 176400, "%d, %d ms, %d Hz", player_get().state, player_get().position_ms, player_get().out_rate);
     player_pause(false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(300); CHECK(near(player_get().position_ms, 1750, 150));
     /* A small DAC on the cable that doesn't know such rates still plays it. */
@@ -560,89 +520,6 @@ static void part_dsd(void)
     player_play(a, 0, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); dlclose(lib);
 }
 
-/* Headphones take one sample rate, whatever the songs have, and every new beginning costs them two seconds. So their stream begins once and
- * the songs are changed to it: every frame of them is heard, and nothing in between. */
-static atomic_int news;
-static void count_news(void) { ++news; }
-static void part_one_rate(void)
-{
-    if (!getenv("RIMAKATA_ALSA")) { printf("tanpa RIMAKATA_ALSA\n"); exit(2); }
-    ao_alsa_library = getenv("RIMAKATA_ALSA"); void *lib = dlopen(ao_alsa_library, RTLD_NOW); if (!lib) exit(2);
-    int *own = dlsym(lib, "fake_alsa_own"), *rate = dlsym(lib, "fake_alsa_rate"), *opens = dlsym(lib, "fake_alsa_opens"), *starts = dlsym(lib, "fake_alsa_starts"), *dry = dlsym(lib, "fake_alsa_dry"), *last = dlsym(lib, "fake_alsa_last"), *gone = dlsym(lib, "fake_alsa_gone"), **heard = dlsym(lib, "fake_alsa_heard");
-    long long *far = dlsym(lib, "fake_alsa_frames"), *room = dlsym(lib, "fake_alsa_room");
-    enum { SONGS = 7, ROOM = 48000 * 8 };
-    static const struct { int rate, ms; } album[SONGS] = {{44100, 1100}, {44100, 700}, {48000, 900}, {96000, 800}, {44100, 700}, {22050, 700}, {192000, 600}};
-    static int played[ROOM]; static int32_t due[ROOM], in[RATE_MOST * 2], out[RATE_MOST * 2]; const char *files[SONGS]; int total = 0;
-    /* What should be heard: one after the other, and where the rate stays the same not even the change begins anew. */
-    for (int i = 0; i < SONGS; ++i) {
-        char name[20], fields[60]; snprintf(name, sizeof(name), "album%d.flac", i); snprintf(fields, sizeof(fields), "ms=%d\nrate=%d", album[i].ms, album[i].rate); files[i] = song(name, fields);
-        bool as_it_is = album[i].rate == 48000; if (!as_it_is && (!i || album[i - 1].rate != album[i].rate)) CHECK(rate_set((unsigned int)album[i].rate, 48000));
-        for (int at = 0, n = album[i].ms * (album[i].rate / 10) / 100, part; at < n; at += part) {
-            part = as_it_is ? RATE_MOST : rate_room(RATE_MOST); part = part > n - at ? n - at : part; for (int k = 0; k < part; ++k) in[k * 2] = in[k * 2 + 1] = at + k;
-            int got = as_it_is ? part : rate_run(in, part, out); for (int k = 0; k < got && total < ROOM; ++k) due[total++] = as_it_is ? in[k * 2] : out[k * 2];
-        }
-        if (!as_it_is && (i + 1 == SONGS || album[i + 1].rate != album[i].rate)) { int got = rate_end(out); for (int k = 0; k < got && total < ROOM; ++k) due[total++] = out[k * 2]; }
-    }
-    rate_free(); CHECK(total == 5500 * 48, "%d", total);
-    *heard = played; *room = ROOM; ao_set_far_volume(100); ao_route("AA:BB:CC:00:00:01"); player_play(files[0], 0, false); CHECK(wait_state(PLAYER_PLAYING, 1500));
-    for (int i = 1; i < SONGS; ++i) { player_next(files[i]); CHECK(wait_turn((unsigned int)i, 2500), "%d", i); player_status p = player_get(); CHECK(p.song == hash_text(files[i]) && p.position_ms < 150 && p.duration_ms == album[i].ms && p.out_rate == 48000 && p.fitted == (album[i].rate != 48000) && p.raised == 1, "%d: %d Hz, %d dari %d ms", i, p.out_rate, p.position_ms, p.duration_ms); }
-    CHECK(wait_state(PLAYER_ENDED, 3000)); CHECK(*opens == 1 && *starts == 1 && *dry == 0 && *rate == 48000, "dibuka %d kali, mulai %d kali, kosong %d kali, %d Hz", *opens, *starts, *dry, *rate);
-    int wrong = 0, first = 0; for (int i = 0; i < total; ++i) if (played[i] != due[i] && !wrong++) first = i; CHECK(!wrong, "%d dari %d salah, mulai di %d: %d, bukan %d", wrong, total, first, played[first], due[first]);
-    /* After a jump it sounds as if the song began there: nothing of the place before is mixed in. */
-    static int32_t begins[RATE_MOST * 2]; CHECK(rate_set(44100, 48000)); int part = rate_room(RATE_MOST); for (int k = 0; k < part; ++k) in[k * 2] = in[k * 2 + 1] = 60 * 44100 + k; int there = rate_run(in, part, begins); rate_free();
-    const char *far_song = song("j.flac", "ms=200000\nrate=44100"); player_play(far_song, 20000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(300); player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900)); *far = 0; memset(played, 0, sizeof(played)); player_seek(60000); player_pause(false); CHECK(wait_state(PLAYER_PLAYING, 900)); rest(500); player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900));
-    int from = 0; while (from < ROOM - there && !played[from]) ++from; wrong = first = 0; for (int i = 0; i < there; ++i) if (played[from + i] != begins[i * 2] && !wrong++) first = i; CHECK(there > 1000 && !wrong, "%d dari %d salah, mulai di %d: %d, bukan %d", wrong, there, first, played[from + first], begins[first * 2]);
-    /* The place in the song is that of the music, after jumps and pauses too, and it goes on as fast as the clock. */
-    const char *a = song("a.flac", "ms=200000\nrate=44100"), *b = song("b.flac", "ms=200000"), *soft = song("k.flac", "ms=60000\nrate=44100\ngain=-6"); player_play(a, 20000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(300); int32_t at = player_get().position_ms; long long f0 = *far; rest(1000); CHECK(near(player_get().position_ms - at, 1000, 80) && near((int)(*far - f0), 48000, 4000), "%d ms, %lld", player_get().position_ms - at, *far - f0);
-    for (int i = 0; i < 4; ++i) { int to = 30000 + i * 17000; uint64_t t0 = now_ms(); player_seek(to); rest(300); int is = player_get().position_ms, gone_by = (int)(now_ms() - t0); CHECK(is >= to && is <= to + gone_by + 20 && is >= to + gone_by - 400, "%d, %d ms sesudah %d", is, gone_by, to); player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900)); at = player_get().position_ms; CHECK(near(at, (int)(*last / 44.1), 12), "berhenti di %d, musik sampai %.0f", at, *last / 44.1); rest(100); player_pause(false); CHECK(wait_state(PLAYER_PLAYING, 900)); }
-    player_play(soft, 10000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(300); player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900)); at = player_get().position_ms; CHECK(near(at, (int)(*last / 44.1 * 1.99526), 12) && player_get().gain_db < -5.9f, "berhenti di %d, musik sampai %.0f", at, *last / 44.1 * 1.99526); CHECK(*opens == 1 && *dry == 0, "dibuka %d kali, kosong %d kali", *opens, *dry);
-    /* Other headphones have another rate: the song goes on there from the same place, whether it plays or waits meanwhile. */
-    player_play(b, 40000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(300); CHECK(!player_get().fitted);
-    for (int i = 0; i < 4; ++i) {
-        int hz = i & 1 ? 48000 : 44100; if (i > 1) { player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900)); }
-        at = player_get().position_ms; uint64_t t0 = now_ms(); *own = hz; ao_route(i & 1 ? "AA:BB:CC:00:00:01" : "AA:BB:CC:00:00:03"); player_seek(at); rest(200); if (i > 1) { CHECK(player_get().state == PLAYER_PAUSED && near(player_get().position_ms, at, 1), "%d: %d, bukan %d", i, player_get().position_ms, at); t0 = now_ms(); player_pause(false); } CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(500);
-        player_status p = player_get(); int gone_by = (int)(now_ms() - t0); CHECK(p.out_rate == hz && *rate == hz && p.fitted == (hz != 48000) && p.position_ms >= at + gone_by - 500 && p.position_ms <= at + gone_by + 20, "%d: %d Hz, %d, %d ms sesudah %d", i, p.out_rate, p.position_ms, gone_by, at); player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900)); CHECK(near(player_get().position_ms, *last / 48, 12), "%d: berhenti di %d, musik sampai %d", i, player_get().position_ms, *last / 48); player_pause(false); CHECK(wait_state(PLAYER_PLAYING, 900));
-    }
-    /* The link breaks for a moment, and when it is back they have agreed on another rate. */
-    at = player_get().position_ms; { uint64_t t0 = now_ms(); *gone = 1; rest(250); *own = 44100; *gone = 0; rest(1500); player_status p = player_get(); int gone_by = (int)(now_ms() - t0); CHECK(p.state == PLAYER_PLAYING && p.out_rate == 44100 && p.fitted && p.position_ms > at + 700 && p.position_ms < at + gone_by + 220, "%d, %d Hz, %d, %d ms sesudah %d", p.state, p.out_rate, p.position_ms, gone_by, at); }
-    player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900)); CHECK(near(player_get().position_ms, *last / 48, 12), "berhenti di %d, musik sampai %d", player_get().position_ms, *last / 48);
-    /* Some take more, and some don't say what they take: those get every song as it is, as before. */
-    static const struct { int own, first, second; } kinds[] = {{96000, 96000, 96000}, {88200, 88200, 88200}, {0, 44100, 48000}};
-    for (size_t i = 0; i < ARRAY_LEN(kinds); ++i) for (int k = 0; k < 2; ++k) {
-        int hz = k ? kinds[i].second : kinds[i].first, mine = k ? 48000 : 44100; if (!k) { *own = kinds[i].own; ao_route(""); ao_route("AA:BB:CC:00:00:01"); } player_play(k ? b : a, 5000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(300); player_status p = player_get(); CHECK(p.out_rate == hz && *rate == hz && p.fitted == (hz != mine) && p.raised == 1, "%d Hz: %d", hz, p.out_rate);
-        player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900)); CHECK(near(player_get().position_ms, (int)(*last / (mine / 1000.0)), 12), "%d Hz: berhenti di %d, musik sampai %.0f", hz, player_get().position_ms, *last / (mine / 1000.0)); }
-    /* Other headphones while the end of one song is still heard and the next one waits behind it: that end comes there, and then the next one. */
-    for (int i = 0; i < 2; ++i) {
-        const char *x = song("x.flac", "ms=1500\nrate=44100"), *y = song("y.flac", "ms=1200"); int hz = i ? 48000 : 44100; *own = i ? 44100 : 48000; ao_route(""); ao_route("AA:BB:CC:00:00:01"); player_play(x, 700, false); player_next(y); CHECK(wait_state(PLAYER_PLAYING, 1500)); unsigned int turns = player_get().turns;
-        while (player_get().position_ms < 1390 && player_get().state == PLAYER_PLAYING) usleep(500);
-        at = player_get().position_ms; CHECK(player_get().song == hash_text(x)); *own = hz; ao_route("AA:BB:CC:00:00:03"); player_seek(at); CHECK(wait_turn(turns + 1, 2500), "%d: dari %d", i, at); rest(200); player_status p = player_get(); CHECK(p.song == hash_text(y) && p.state == PLAYER_PLAYING && p.out_rate == hz && *rate == hz && p.fitted == (hz != 48000), "%d: %d Hz", i, p.out_rate);
-        player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900)); CHECK(near(player_get().position_ms, *last / 48, 12), "%d: berhenti di %d, musik sampai %d", i, player_get().position_ms, *last / 48);
-    }
-    /* No memory for the filter just between two songs: the one behind doesn't begin by itself, and nothing worse comes of it. Chosen, there is no sound, and as soon as there is room it plays. */
-    const char *end = song("e.flac", "ms=900"); *own = 48000; ao_route(""); ao_route("AA:BB:CC:00:00:01"); const char *finer = song("f.flac", "ms=60000\nrate=96000"); test_no_filter = true; player_play(end, 0, false); player_next(finer); CHECK(wait_state(PLAYER_ENDED, 3000) && player_get().song == hash_text(end)); player_play(finer, 5000, false); CHECK(wait_state(PLAYER_BAD_AUDIO, 1500)); test_no_filter = false; player_play(finer, 5000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(200); CHECK(player_get().fitted && player_get().out_rate == 48000);
-    /* At the sockets every song is as it was made. */
-    ao_route(""); long long sockets = hw.frames; player_play(a, 10000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(300); CHECK(player_get().out_rate == 44100 && !player_get().fitted && hw.heard[sockets + 5000] == 446000, "%d Hz, %d", player_get().out_rate, hw.heard[sockets + 5000]);
-    /* Sent another way, nobody knows how fast it goes there before it does: not while it waits, and not while it plays. */
-    player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900) && player_get().out_rate == 44100); ao_route("AA:BB:CC:00:00:01"); player_seek(12000); CHECK(player_get().out_rate == 0); rest(250); CHECK(player_get().out_rate == 0 && player_get().state == PLAYER_PAUSED); player_pause(false); CHECK(wait_state(PLAYER_PLAYING, 1500)); { player_status p = player_get(); CHECK(p.out_rate == 48000 && p.fitted, "%d Hz", p.out_rate); }
-    ao_route(""); player_seek(12500); CHECK(player_get().out_rate == 0 && player_get().state == PLAYER_PLAYING); SOON(player_get().out_rate == 44100); CHECK(!player_get().fitted);
-    /* What a pause cut off comes again there, though it had been made for another rate. */
-    player_play(a, 20000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(400); player_pause(true); CHECK(wait_state(PLAYER_PAUSED, 900)); at = player_get().position_ms; *far = 0; memset(played, 0, sizeof(played)); ao_route("AA:BB:CC:00:00:01"); player_pause(false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(300);
-    from = 0; while (from < ROOM - 1 && !played[from]) ++from; CHECK(near((int)(played[from] / 44.1), at, 12) && player_get().fitted, "mulai di %.0f, bukan %d", played[from] / 44.1, at);
-    /* Until all of it is known nothing is said, least of all what was true where it came from: not even where the rate is the same there, and only what was done to the song differs. Nor is it said for a song that is chosen while they are open. */
-    test_filter_ms = 150; for (int i = 0; i < 3; ++i) {
-        const char *x = i == 1 ? a : song("rendah.flac", "ms=60000\nrate=22050"); *own = i ? 48000 : 44100;
-        if (i < 2) { ao_route(""); player_play(x, 5000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(200); CHECK(player_get().out_rate == 44100 && player_get().raised == 2 - i); ao_route("AA:BB:CC:00:00:01"); player_seek(8000); } else player_play(x, 5000, false);
-        int wrong = 0, right = 0; for (uint64_t t0 = now_ms(); now_ms() - t0 < 900; usleep(300)) { player_status p = player_get(); if (p.out_rate == *own && p.fitted && p.raised == 1) ++right; else if (p.out_rate) ++wrong; } CHECK(!wrong && right > 50, "%d: %d kali salah, %d kali benar", i, wrong, right);
-    }
-    test_filter_ms = 0; *own = 48000; ao_route("");
-    /* The screen is told, though it plays on all the time, or a page that says how fast would stay as it is until somebody touches it. */
-    player_stop(); player_start(count_news); player_play(a, 10000, false); CHECK(wait_state(PLAYER_PLAYING, 1500)); rest(400); int told = news; rest(400); CHECK(news == told, "%d", news - told); ao_route("AA:BB:CC:00:00:01"); player_seek(13000); SOON(player_get().out_rate == 48000); rest(100); CHECK(news > told && player_get().state == PLAYER_PLAYING);
-    /* Also where nothing else about it changes: back from the end of a song while the next one is being sent already. */
-    const char *x = song("x.flac", "ms=1500\nrate=44100"); test_filter_ms = 150; player_play(x, 700, false); player_next(song("rendah.flac", "ms=60000\nrate=22050")); CHECK(wait_state(PLAYER_PLAYING, 1500)); while (player_get().position_ms < 1390 && player_get().state == PLAYER_PLAYING) usleep(500);
-    player_seek(300); SOON(player_get().out_rate == 0); told = news; SOON(player_get().out_rate == 48000); rest(150); CHECK(news > told && player_get().state == PLAYER_PLAYING && player_get().song == hash_text(x), "%d", news - told); test_filter_ms = 0;
-    *heard = NULL; *room = 0; player_stop(); dlclose(lib); player_start(NULL);
-}
-
 int main(int argc, char **argv)
 {
     const char *part = argc > 1 ? argv[1] : "basic";
@@ -655,10 +532,8 @@ int main(int argc, char **argv)
     else if (!strcmp(part, "units")) part_units();
     else if (!strcmp(part, "tune")) part_tune();
     else if (!strcmp(part, "bluetooth")) part_bluetooth();
-    else if (!strcmp(part, "satu-laju")) part_one_rate();
     else if (!strcmp(part, "pindah")) part_pindah();
     else if (!strcmp(part, "jeda")) part_jeda();
-    else if (!strcmp(part, "awal")) part_awal();
     else if (!strcmp(part, "halus")) part_halus();
     else if (!strcmp(part, "usb")) part_usb();
     else if (!strcmp(part, "sigap")) part_sigap();

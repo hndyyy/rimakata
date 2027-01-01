@@ -4,7 +4,7 @@ Rimakata adalah pemutar musik dengan lirik berjalan. Aplikasinya disimpan di kar
 
 ![Beranda, layar putar, dan lirik](gambar/layar.png)
 
-> **Versi 1.12.5.** Memutar lagu, lirik lewat Wi-Fi, unduh banyak lirik sekaligus, headphone Bluetooth yang menyambung ulang sendiri, USB Audio, pengisian baterai, pencarian, lagu tanpa jeda, kunci layar, pembukaan yang cepat, dan memperbarui langsung dari Disc sudah berjalan di Disc sungguhan. Fitur yang lebih baru sebagian baru lulus di simulator; [daftarnya ada di sini](../README.md#yang-perlu-dipastikan-di-disc). Cadangkan isi kartu TF dulu, dan mulai mendengarkan dengan volume rendah. Aplikasi pihak ketiga di Disc berjalan dengan akses penuh ke sistem, jadi pasang hanya dari sumber yang kamu percaya. Jangan memakai 1.1.0, karena Disc bisa memulai ulang.
+> **Versi 1.12.2.** Memutar lagu, lirik lewat Wi-Fi, unduh banyak lirik sekaligus, headphone Bluetooth yang menyambung ulang sendiri, USB Audio, pengisian baterai, pencarian, lagu tanpa jeda, kunci layar, pembukaan yang cepat, dan memperbarui langsung dari Disc sudah berjalan di Disc sungguhan. Fitur yang lebih baru sebagian baru lulus di simulator; [daftarnya ada di sini](../README.md#yang-perlu-dipastikan-di-disc). Cadangkan isi kartu TF dulu, dan mulai mendengarkan dengan volume rendah. Aplikasi pihak ketiga di Disc berjalan dengan akses penuh ke sistem, jadi pasang hanya dari sumber yang kamu percaya. Jangan memakai 1.1.0, karena Disc bisa memulai ulang.
 
 ## Siapkan
 - Snowsky Disc dengan firmware terbaru. Pastikan ada menu **Settings → App management**. Kalau belum ada, [perbarui firmware](https://www.fiio.com/newsinfo/1111807.html) dulu. Aplikasi sejenis, Disc Albums, meminta V2.73 ke atas.
@@ -46,7 +46,7 @@ Pemasangan cukup sekali. Kartu TF harus tetap terpasang karena aplikasinya ada d
 
 **Belum tahu cara memakainya?** Tiga gerakan utama diperagakan saat Rimakata pertama kali dibuka: ganti lagu, kembali, dan buka kunci. Halaman itu bisa dibuka lagi di **Pengaturan → Disc & bantuan → Cara pakai**.
 
-![Cara pakai: ganti lagu, kembali, buka kunci, dan panel cepat](gambar/cara.png)
+![Cara pakai: ganti lagu, kembali, dan buka kunci](gambar/cara.png)
 
 ### Panduan resmi dari FiiO
 FiiO menerbitkan **DISC Third-party Application Development and Installation Guide**, dalam bahasa Inggris dan bergambar: [buka di browser](https://view.officeapps.live.com/op/view.aspx?src=https%3A%2F%2Ffiio-firmware.fiio.net%2FDISC%2FDISC%2520Third-Party%2520App%2520Development%2520and%2520Installation%2520Guide.docx) atau [unduh file Word-nya](https://fiio-firmware.fiio.net/DISC/DISC%20Third-Party%20App%20Development%20and%20Installation%20Guide.docx). Langkah di halaman ini mengikuti panduan itu:
@@ -99,22 +99,18 @@ Headphone terakhir disambungkan lagi sendiri saat Rimakata dibuka berikutnya, da
 
 ![Logo saat dibuka, Bluetooth yang sedang menyala, dan lagu yang menunggu headphone](gambar/pembuka.png)
 
-**Lirik mendahului suara di headphone?** Ketuk **•••** di layar lirik, lalu **Atur waktu lirik**. Ketuk **Untuk lagu ini** sampai menjadi **Untuk headphone ini**, lalu ketuk + beberapa kali. Ini berlaku untuk semua lagu di headphone itu.
+**Lirik mendahului suara di headphone?** Ketuk ikon pengatur di kiri bawah layar lirik, ketuk **Untuk lagu ini** sampai menjadi **Untuk headphone ini**, lalu ketuk + beberapa kali. Ini berlaku untuk semua lagu di headphone itu.
 
 ![Bluetooth, setelan dari Disc, dan pengatur waktu lirik](gambar/disc.png)
 
 ## Di mana setelannya?
-**Yang paling cepat: panel cepat.** Tarik jari dari tepi paling atas layar ke bawah, dari halaman mana pun. Di sana ada kecerahan layar, **Bluetooth**, **USB Audio**, **Equalizer**, **Timer tidur**, dan **Mode malam**, masing-masing dengan keadaannya. Geser ke atas untuk menutupnya.
-
-![Panel cepat, wajah layar kunci, dan zona waktu](gambar/panel.png)
-
-Semua setelan ada di ikon roda gigi, di beranda atau di bawah panel itu. Tiga petak paling atasnya **Bluetooth**, **USB Audio**, dan **Equalizer**. Sisanya:
+Ketuk ikon roda gigi di beranda. Yang paling sering dibuka ada di tiga petak paling atas: **Bluetooth**, **USB Audio**, dan **Equalizer**. Sisanya:
 
 | Kelompok | Isinya |
 |---|---|
 | **Suara** | Crossfeed, Jaga telinga, Lanjut otomatis |
 | **Tampilan** | Mode malam, Warna menu, Huruf menu, Ukuran lirik, Terjemahan lirik, Latar lirik, Bahasa |
-| **Layar & kunci** | Kapan layar mati, juga saat membaca lirik, layar kunci dan wajahnya, jam meja, dan zona waktu |
+| **Layar & kunci** | Kapan layar mati, juga saat membaca lirik, dan layar kunci |
 | **Lirik & internet** | Wi-Fi, Pakai Wi-Fi Disc, Lirik online, Sumber cadangan, Terjemahan online, Unduh lirik semua lagu, Kabar versi baru |
 | **Disc & bantuan** | Baterai, Penyimpanan, Setelan dari Disc, Cek perangkat, Cara pakai |
 | **Tentang Rimakata** | Versi, Cek pembaruan, Yang baru |
@@ -129,8 +125,6 @@ Semua setelan ada di ikon roda gigi, di beranda atau di bawah panel itu. Tiga pe
 | Fungsi tombol volume | Diikuti |
 | Mati otomatis (**Auto Power-off**) | Diikuti: kalau selama itu tidak ada lagu yang berjalan dan Disc tidak disentuh, Disc mati |
 | Bahasa | Diikuti; bahasa yang belum ada memakai Inggris |
-| Kecerahan layar | Diikuti, sampai kamu menggesernya di panel cepat. Setelan di Disc tidak berubah, dan kalau kamu menggantinya di sana, itu yang dipakai lagi |
-| Zona waktu | Diikuti. Bisa dipilih sendiri untuk Rimakata saja, lihat [Zona waktu](#zona-waktu) |
 | Favorit dan playlist | Favorit masuk ke **Disukai**, playlist muncul bertanda **Disc** |
 
 Rimakata hanya membaca setelan itu dan tidak pernah mengubahnya. Sebagian besar hasil bacaannya terlihat di **Pengaturan → Disc & bantuan → Setelan dari Disc**. Ubah setelan di Settings milik Disc, lalu buka lagi Rimakata. Satu pengecualian: headphone baru yang dipasangkan lewat Rimakata bisa ikut tersimpan di Disc.
@@ -167,20 +161,14 @@ Pertanyaan volume dan pengingat bisa dimatikan di **Pengaturan → Suara → Jag
 | Volume naik pelan-pelan | Tiap tekan tombol mengubah satu angka. Di halaman volume (ketuk papan volume yang muncul), geser, atau tahan − dan + |
 | Menahan tombol supaya volumenya terus berjalan | Di Disc: **Settings → System settings → Custom volume settings → Long press → Adjust volume** |
 | Layar lebih cepat atau lebih lama menyala | **Pengaturan → Layar & kunci → Layar mati setelah**. Untuk lirik yang sedang berjalan: **Saat membaca lirik** |
-| Layar lebih terang atau lebih redup | Tarik dari tepi atas layar, lalu geser kecerahannya. Ini hanya berlaku di Rimakata |
 | Mengatur layar kunci | **Pengaturan → Layar & kunci**: **Kunci layar** untuk menyalakan atau mematikannya, **Lama layar kunci**, dan **Mulai mengunci** |
-| Mengganti tampilan layar kunci | **Pengaturan → Layar & kunci → Wajah layar kunci**, lalu geser ke samping: **Angka**, **Jarum**, **Sampul**, atau **Piringan** yang berputar mengikuti musik. Yang terlihat itu yang dipakai |
-| Menjadikan Disc jam di meja | Nyalakan **Pengaturan → Layar & kunci → Jam meja**, lalu sambungkan pengisi daya. Layarnya meredup dan menampilkan jam, tanpa mati. Untuk malam hari, pakai bersama **Mode malam** |
 | Mengganti warna di belakang lirik | `•••` → **Latar lirik** di layar lirik, atau **Pengaturan → Tampilan** |
 | Huruf lirik lebih besar | `•••` → **Ukuran lirik** di layar lirik, atau **Pengaturan → Tampilan** |
-| Menerjemahkan lirik | Di layar lirik, ketuk tombol terjemahan di kiri bawah. Yang sudah ada langsung tampil. Panah kecil di tombol itu berarti belum ada: ketuk untuk mengunduhnya, lalu lanjutkan mendengarkan. Kamu boleh mengganti lagu, mengunduh lagu lain, atau mematikan layar. Pertama kali ada halaman penjelasan; pilih **Pakai**. Liriknya dikirim ke MyMemory, sekitar 7 lagu sehari, dan sisa jatahnya ada di **Pengaturan → Lirik & internet → Terjemahan online**. Kalau file liriknya sudah memuat dua bahasa, itu yang dipakai, tanpa internet |
-| Menampilkan lirik tanpa terjemahan | Ketuk tombol yang sama sekali lagi. Pilihannya diingat untuk semua lagu |
-| Menghentikan unduhan terjemahan | Ketuk lingkaran yang berputar. Yang sudah datang disimpan, dan sisanya bisa diunduh nanti |
-| Menggeser waktu lirik | `•••` → **Atur waktu lirik** di layar lirik |
+| Menerjemahkan lirik | `•••` → **Terjemahan lirik** di layar lirik, lalu **Pakai**. Liriknya dikirim ke MyMemory, sekitar 7 lagu sehari. Sisa jatahnya ada di **Pengaturan → Lirik & internet → Terjemahan online**. Kalau file liriknya sudah memuat dua bahasa, itu yang dipakai, tanpa internet |
+| Menyembunyikan terjemahan lirik | `•••` → **Terjemahan lirik** di layar lirik, atau **Pengaturan → Tampilan** |
 | Tulisan di menu lebih besar | **Pengaturan → Tampilan → Huruf menu → Besar** |
 | Layar tidak menyilaukan di malam hari | **Pengaturan → Tampilan → Mode malam**, lalu **Menurut jam** atau **Selalu**. Kecerahannya kamu pilih sendiri. **Menurut jam** baru bekerja setelah jamnya diketahui, lihat baris berikut |
 | Melihat jam dan tanggal di layar kunci | Pakai Wi-Fi sekali setelah Disc dinyalakan: buka lirik lagu yang belum punya lirik di kartu, atau ketuk **Cek pembaruan**. Jam Disc sendiri bisa kembali ke tahun 2020 begitu dinyalakan, jadi Rimakata membaca jam dari jawaban server |
-| Jamnya meleset satu jam atau lebih | Zona waktunya belum tepat. Pilih di **Pengaturan → Layar & kunci → Zona waktu**, lihat [Zona waktu](#zona-waktu) |
 | Mengetahui sisa ruang kartu | **Pengaturan → Disc & bantuan → Penyimpanan**. Di sana juga terlihat berapa yang dipakai musik, dan sisa memori Disc |
 | Kembali ke yang tadi didengarkan | Ketuk ikon jam di puncak beranda: 20 album, playlist, atau folder yang terakhir kamu putar |
 | Memutar satu album setelah lagu ini, atau memasukkannya ke playlist | Buka albumnya, ketuk `•••` di atas daftar lagunya, lalu **Putar setelah ini** atau **Tambah ke playlist**. Berlaku juga untuk artis, folder, dan playlist |
@@ -201,27 +189,10 @@ Pertanyaan volume dan pengingat bisa dimatikan di **Pengaturan → Suara → Jag
 
 ![Pilihan layar, latar lirik, dan kesehatan baterai](gambar/pilihan.png)
 
-### Zona waktu
-Biasanya tidak perlu diatur: Rimakata mengikuti zona waktu yang kamu pilih di Settings milik Disc. Sedang bepergian, atau jamnya meleset?
-1. Buka **Pengaturan → Layar & kunci → Zona waktu**, lalu pilih wilayahnya.
-2. Di tiap baris tertulis tempat-tempatnya dan jam berapa di sana sekarang. Pilih yang cocok dengan jam di sekitarmu.
-
-| Indonesia | Tempatnya |
-|---|---|
-| **WIB, GMT+7** | Sumatra, Jawa, Kalimantan Barat, Kalimantan Tengah |
-| **WITA, GMT+8** | Bali, Nusa Tenggara, Sulawesi, Kalimantan Timur, Kalimantan Selatan, Kalimantan Utara |
-| **WIT, GMT+9** | Maluku, Papua |
-
-- **Kotamu tidak ada di daftar?** Pilih tempat lain yang jamnya sama.
-- **Jam musim panas** ikut berganti sendiri di negara yang memakainya. Kalau sebuah negara mengubah aturannya sesudah versi ini terbit, pilih tempat lain yang jamnya sama.
-- **Jam dan menitnya** tidak diputar dengan tangan. Keduanya datang lewat Wi-Fi, cukup sekali setiap kali Disc dinyalakan, karena Disc bisa lupa jamnya begitu dimatikan.
-- Pilihan ini hanya untuk Rimakata. Setelan di Disc tidak berubah; **Ikuti Disc** mengembalikannya.
-
 ## Tombol yang perlu diingat
 | Tindakan | Hasil |
 |---|---|
 | Geser ke kanan mulai dari tepi kiri layar | Kembali, di semua layar kecuali papan ketik |
-| Tarik dari tepi paling atas layar ke bawah | Panel cepat: kecerahan, Bluetooth, USB Audio, Equalizer, timer tidur, dan mode malam. Geser ke atas menutupnya |
 | Geser kiri / kanan dari tengah, di layar putar atau lirik | Lagu berikutnya / sebelumnya |
 | Geser ke atas di layar putar | Buka lirik |
 | Geser ke bawah di layar putar | Kembali ke daftar |
@@ -281,10 +252,10 @@ Lirik, playlist, dan pengaturanmu tetap ada. Setelah pembaruan, koleksi bisa dib
 | "Wi-Fi gagal tersambung" | Dekati router, lalu ketuk **Coba lagi**. Kalau sandinya salah, ketuk **Pilih Wi-Fi** dan ketik lagi. Jaringan khusus WPA3 dan Wi-Fi kantor yang meminta nama pengguna belum didukung. |
 | "Lirik tidak ditemukan" | Periksa judul, artis, dan album di tag lagu, lalu ketuk **Cari lagi**. Tanpa itu, Rimakata baru mencari lagi setelah 14 hari, atau setelah lagunya diputar 10 kali bila jam Disc kembali ke tahun 2020. Kalau memang belum ada di LRCLIB, nyalakan **Pengaturan → Lirik & internet → Sumber cadangan**, atau pakai file `.lrc`. |
 | "Kartu TF tidak bisa ditulis" saat mengunduh lirik | Kartunya penuh, terkunci, atau perlu diperiksa di komputer. Lihat sisa ruangnya di **Pengaturan → Disc & bantuan → Penyimpanan**. Lirik yang sudah diunduh tetap ada; setelah kartunya beres, ketuk **Coba lagi**. |
-| Terjemahan lirik tidak muncul | Ketuk tombol terjemahan di kiri bawah layar lirik, lalu lihat pesannya. **Mengunduh terjemahan:** tunggu, atau lanjutkan mendengarkan; menyambungkan Wi-Fi saja bisa butuh 20 detik. **Jatah terjemahan habis:** pesannya menyebutkan kapan ada lagi. **Memeriksa jatah:** Disc baru dinyalakan dan belum tahu jam berapa sekarang, jadi ia bertanya sekali. **Tidak ada internet:** periksa Wi-Fi-nya. **Belum bisa diterjemahkan:** layanannya sedang terganggu; coba lagi nanti. **Sudah dalam bahasa ini:** liriknya dianggap sudah berbahasa sama dengan menu. **Tidak ada terjemahan:** layanannya tidak punya, atau **Lirik online** kamu tolak. Tombolnya tidak ada? Berarti liriknya tanpa waktu. |
+| Terjemahan lirik tidak muncul | Buka `•••` di layar lirik; alasannya tertulis di bawah **Terjemahan lirik**. **Habis untuk hari ini:** jatahnya kembali paling lama 24 jam kemudian. **Tidak ada internet:** periksa Wi-Fi-nya. **Belum ada jawaban:** layanannya sedang terganggu. Keduanya dicoba lagi sendiri; untuk mencobanya sekarang juga, matikan lalu nyalakan lagi **Terjemahan lirik** di menu itu. **Sudah dalam bahasa ini:** liriknya dianggap sudah berbahasa sama dengan menu. Barisnya tidak ada di menu? Berarti liriknya tanpa waktu, atau **Lirik online** kamu tolak. |
 | Lirik tidak bergerak dan tertulis "Tanpa waktu, geser sendiri" | Yang ditemukan baru kata-katanya, tanpa catatan waktu. Geser dengan jari, atau ketuk ikon putar ulang di kiri bawah untuk mencari yang sinkron. |
 | Tertulis "Instrumental" padahal lagunya berlirik | Catatan di LRCLIB keliru. Ketuk **Buka file .lrc** untuk memakai lirik sendiri. |
-| Lirik terlalu cepat atau lambat | Ketuk **•••** di layar lirik, lalu **Atur waktu lirik**, lalu − atau +. |
+| Lirik terlalu cepat atau lambat | Ketuk ikon pengatur di kiri bawah layar lirik, lalu − atau +. |
 | Suara hilang setelah menggeser waktu lirik atau memajukan lagu | Kemungkinan besar kesalahan versi 1.0.1. Perbarui ke versi terbaru; kalau masih terjadi, kirim laporannya. |
 | "Suara belum siap" | Ketuk **Coba lagi**. Kalau muncul lagi, keluar dari Rimakata, pilih **Settings → Working Mode → Pure Music** di Disc, lalu buka lagi. |
 | Tertulis "Instal ulang untuk USB" | Disc masih memakai pendaftaran lama. Keluar, ketuk `app.json` sekali lagi di Browse files, lalu pilih OK. |
@@ -312,9 +283,8 @@ Lirik, playlist, dan pengaturanmu tetap ada. Setelah pembaruan, koleksi bisa dib
 | "Menghitung…" di Penyimpanan tampil lama | Kartu besar bisa butuh beberapa detik saat pertama kali ditanya. Kalau tertulis "Kartu TF tidak terbaca", keluarkan dan pasang lagi kartunya, lalu periksa di komputer. |
 | Musik lanjut sendiri setelah headphone tersambung lagi | Itu disengaja kalau headphone yang sama kembali dalam dua menit setelah putus. Kalau kamu yang menjeda lagunya, atau melepas headphone lewat menu Bluetooth, ia tetap dijeda. |
 | "Playlist tidak terbaca" | File playlist-nya ada, tetapi kartunya tidak bisa membacanya. Isinya tidak diubah oleh Rimakata. Keluarkan dan pasang lagi kartunya; kalau tetap begitu, periksa kartunya di komputer. |
-| Layar kunci tidak menampilkan jam | Jamnya baru diketahui setelah Wi-Fi dipakai sekali sejak Disc dinyalakan. Ketuk **Cek pembaruan** di **Pengaturan → Tentang Rimakata**, misalnya. Zona waktunya mengikuti Disc; kalau di Disc belum dipilih, pilih di **Pengaturan → Layar & kunci → Zona waktu**. |
+| Layar kunci tidak menampilkan jam | Jamnya baru diketahui setelah Wi-Fi dipakai sekali sejak Disc dinyalakan. Ketuk **Cek pembaruan** di **Pengaturan → Tentang Rimakata**, misalnya. Zona waktunya mengikuti Disc. |
 | "Sering diputar" masih kosong | Sebuah lagu baru masuk setelah setengahnya terdengar. Hitungannya dimulai di 1.6.1. |
-| Panel cepat tidak turun | Mulai dari tepi paling atas, dekat tengah. Panelnya tidak ada di layar kunci, papan ketik, kartu untuk difoto, dan selama pembaruan. |
 | Layar terlalu cepat mati | Pilih waktu yang lebih lama di **Pengaturan → Layar & kunci → Layar mati setelah**. |
 | Volume berhenti naik dan tertulis "Batas volume Disc" | Batas itu diatur di Settings milik Disc. Naikkan di sana, lalu buka lagi Rimakata. Angkanya bisa berbeda, karena skala Disc sampai 120 dan skala Rimakata sampai 100. Batas 100 di Disc, misalnya, menjadi 83 di sini. |
 | Angka volume berubah setelah pembaruan | Mulai 1.4.0 skalanya dibuat merata. Angkanya berubah sekali, misalnya dari 40 menjadi 43, tetapi kerasnya sama. |

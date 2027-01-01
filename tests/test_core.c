@@ -34,7 +34,6 @@
 #include "plays.h"
 #include "power.h"
 #include "queue.h"
-#include "rate.h"
 #include "search.h"
 #include "stock.h"
 #include "store.h"
@@ -186,7 +185,6 @@ static void test_text(void)
     CHECK(library_is_audio("a.FLAC") && !library_is_audio("._a.flac") && library_is_audio("a.dsf") && library_is_audio("a.DFF") && !library_is_audio("a.dsd") && !library_is_audio("flac"));
 }
 
-static const char *at_dir(const char *dir, const char *name) { static char p[600]; snprintf(p, sizeof(p), "%s/%s", dir, name); return p; }
 static void put(const char *dir, const char *name, const char *text)
 {
     char p[600];
@@ -406,47 +404,6 @@ static double tone(const int32_t *s, int n, double hz, int rate)
 
 /* A file of the test itself: without waiting until it is really on the disk, unlike write_file. */
 static bool scribble(const char *path, const void *data, size_t n) { FILE *f = fopen(path, "wb"); bool ok = f && fwrite(data, 1, n, f) == n; return f && !fclose(f) && ok; }
-/* ---- one sample rate for another ---- */
-
-/* A tone goes in, in pieces of all sizes, and how far the other rate is from the same tone is told in dB. A tone that the other rate can't hold should leave nothing.
- * The first and the last thousandths of a second don't count: there it begins and ends all at once. */
-static double far_from(unsigned int from, unsigned int to, double hz, bool stays, int *made)
-{
-    static int32_t in[RATE_MOST * 2], out[RATE_MOST * 2]; double off = 0, whole = 0; int n = (int)(from / 10), at = 0, sent = 0, piece = 1, skip = (int)(to / 100), most = (int)(((int64_t)n * to + from - 1) / from);
-    if (!rate_set(from, to)) return 0;
-    while (true) {
-        int part = rate_room(RATE_MOST) < piece ? rate_room(RATE_MOST) : piece; part = part > n - at ? n - at : part; piece = piece * 5 % 2039 + 1;
-        for (int i = 0; i < part; ++i) { double w = 2 * M_PI * hz * (at + i) / from; in[i * 2] = (int32_t)lrint(0.9 * INT32_MAX * sin(w)); in[i * 2 + 1] = (int32_t)lrint(0.9 * INT32_MAX * cos(w)); }
-        int got = part ? rate_run(in, part, out) : rate_end(out); at += part; if (got > RATE_MOST) return 0;
-        for (int i = 0; i < got; ++i, ++sent) if (sent >= skip && sent < most - skip) { double w = 2 * M_PI * hz * sent / to, l = stays ? 0.9 * sin(w) : 0, r = stays ? 0.9 * cos(w) : 0, a = out[i * 2] / (double)INT32_MAX - l, b = out[i * 2 + 1] / (double)INT32_MAX - r; off += a * a + b * b; whole += 0.81; }
-        if (!part) break;
-    }
-    *made = sent; return whole > 0 ? 10 * log10(off / whole + 1e-20) : 0;
-}
-
-static void test_rate(void)
-{
-    static const unsigned int songs[] = {8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000}, far[] = {44100, 48000, 88200, 96000};
-    for (size_t i = 0; i < ARRAY_LEN(songs); ++i) for (size_t k = 0; k < ARRAY_LEN(far); ++k) {
-        unsigned int from = songs[i], to = far[k], low = from < to ? from : to; if (from == to || (k > 1 && i % 3)) continue; /* the last two are seldom */
-        /* What can be heard is as it was: nothing louder than -90 dB is added, right up to 20 kHz or as far as the song goes. */
-        int made = 0; double top = low * 0.4535 < 20000 ? low * 0.4535 : 20000, worst = far_from(from, to, top, true, &made), by = from == 44100 || to == 44100 ? far_from(from, to, 997, true, &made) : -100; CHECK(worst < -90 && by < -90, "%u ke %u Hz: %.1f dB di %.0f Hz, %.1f dB di 997 Hz", from, to, worst, top, by);
-        /* No frame too many or too few: over an album the place in the songs would wander off. */
-        CHECK(made == (int)(((int64_t)(from / 10) * to + from - 1) / from), "%u ke %u Hz: %d", from, to, made);
-        /* What the other rate can't hold is gone, and doesn't come back as another tone. From 48 to 44.1 kHz there is nothing up there that the song could have. */
-        if (to < from && low - top + 50 < from / 2.0) { worst = far_from(from, to, low - top + 50, false, &made); CHECK(worst < -90, "%u ke %u Hz: %.1f dB dari %.0f Hz", from, to, worst, low - top + 50); }
-    }
-    /* However it is cut into pieces, the same comes out, and after a jump nothing of what was before. */
-    static int32_t in[9000 * 2], once[9900 * 2], again[9900 * 2]; srand(7); for (int i = 0; i < 9000 * 2; ++i) in[i] = (int32_t)((unsigned int)rand() << 1); CHECK(rate_set(44100, 48000));
-    int32_t *into[] = {once, again}; int made[2] = {0};
-    for (int t = 0; t < 2; ++t) { if (t) { rate_run(in + 700, 500, again); rate_reset(); } for (int at = 0, part; at < 9000; at += part) { part = t ? rand() % rate_room(300) + 1 : rate_room(RATE_MOST); part = part > 9000 - at ? 9000 - at : part; int got = rate_run(in + at * 2, part, into[t] + made[t] * 2); CHECK(got <= (t ? 300 : RATE_MOST), "%d", got); made[t] += got; } made[t] += rate_end(into[t] + made[t] * 2); }
-    CHECK(made[0] == 9796 && made[1] == made[0] && !memcmp(once, again, (size_t)made[0] * 8), "%d dan %d", made[0], made[1]);
-    /* As loud as can be: it stops at the edge and never turns over. A steady sound stays what it is. */
-    for (int i = 0; i < 9000; ++i) { in[i * 2] = i / 50 % 2 ? INT32_MIN : INT32_MAX; in[i * 2 + 1] = 1 << 30; } rate_reset(); int n = 0, turned = 0, moved = 0; for (int at = 0, part; at < 9000; at += part) { part = 9000 - at < rate_room(RATE_MOST) ? 9000 - at : rate_room(RATE_MOST); n += rate_run(in + at * 2, part, once + n * 2); }
-    for (int i = 200; i < n - 200; ++i) { double at = i * 44100.0 / 48000, in_it = fmod(at, 50); if (in_it > 2 && in_it < 47) turned += ((int)(at / 50) % 2 ? -1.0 : 1.0) * once[i * 2] < 0.7 * INT32_MAX; moved += abs(once[i * 2 + 1] - (1 << 30)) > 400; } CHECK(!turned && !moved && n > 9700, "%d terbalik, %d bergeser", turned, moved);
-    rate_free();
-}
-
 static void test_dsd(const char *root)
 {
     char p[300], q[300];
@@ -981,14 +938,6 @@ static void test_store(const char *root)
         int *const one[] = {&b.album_sort, &b.song_sort, &b.night, &b.night_from, &b.night_to, &b.night_light}; for (size_t i = 0; i < ARRAY_LEN(one); ++i) { *one[i] = i == 4 ? 3 : 2; store_save(&b); store_init(dir); a = store_load(); CHECK(a.album_sort == b.album_sort && a.song_sort == b.song_sort && a.night == b.night && a.night_from == b.night_from && a.night_to == b.night_to && a.night_light == b.night_light, "%zu", i); }
         static const char *const odd[] = {"malam=1 5 5 8", "malam=1 24 3 8", "malam=1 2 -3 8", "malam=1 2 3 0", "malam=1 2 3", "malam=7 2 3 8", "malam=", "urut-album=9", "urut-lagu=-1"}; for (size_t i = 0; i < ARRAY_LEN(odd); ++i) { put(dir, "terakhir", odd[i]); a = store_load(); CHECK(!a.night && a.night_from == 21 && a.night_to == 6 && a.night_light == 0 && !a.album_sort && !a.song_sort, "%s", odd[i]); }
         static const char *const no[] = {"terjemahan-online=9999999999999", "terjemahan-online=-1", "terjemahan-online=2", "terjemahan-online=ya", "terjemahan-online=", "terjemahan=1"}; for (size_t i = 0; i < ARRAY_LEN(no); ++i) { put(dir, "terakhir", no[i]); a = store_load(); CHECK(!a.translate, "%s", no[i]); } /* that is no permission */
-        b.light = 80; b.light_then = 60; store_save(&b); { char file[300]; snprintf(file, sizeof(file), "%s/terakhir", dir); char *is = read_file(file, 9000, NULL); CHECK(is && strstr(is, "\nkecerahan=80 60\n")); free(is); } store_init(dir); a = store_load(); CHECK(a.light == 80 && a.light_then == 60, "%d %d", a.light, a.light_then); b.light = 0; store_save(&b); { char file[300]; snprintf(file, sizeof(file), "%s/terakhir", dir); char *is = read_file(file, 9000, NULL); CHECK(is && !strstr(is, "kecerahan")); free(is); } store_init(dir); a = store_load(); CHECK(!a.light && !a.light_then);
-        static const char *const dim[] = {"kecerahan=", "kecerahan=80", "kecerahan=x 60", "kecerahan=4 60", "kecerahan=101 60", "kecerahan=-80 60", "kecerahan=80 0", "kecerahan=80 101", "kecerahan=99999999999 60"}; for (size_t i = 0; i < ARRAY_LEN(dim); ++i) { put(dir, "terakhir", dim[i]); a = store_load(); CHECK(!a.light && !a.light_then, "%s", dim[i]); }
-        /* What the locked screen looks like, and whether it stays on a charger: as ever at first, and for whoever comes from an older version. */
-        put(dir, "terakhir", "kunci=1\nlayar-mati=60\n"); a = store_load(); CHECK(a.lock_face == 0 && !a.lock_stays); for (int i = 0; i < 4; ++i) { b.lock_face = i; b.lock_stays = i % 2; store_save(&b); store_init(dir); a = store_load(); CHECK(a.lock_face == i && a.lock_stays == i % 2, "%d %d", a.lock_face, a.lock_stays); } b.lock_face = 0; b.lock_stays = false;
-        static const char *const face[] = {"kunci-wajah=4", "kunci-wajah=-1", "kunci-wajah=", "kunci-wajah=x", "kunci-wajah=99999999999", "kunci-menyala=2", "kunci-menyala=ya", "kunci-menyala=", "kunci-menyala=-1"}; for (size_t i = 0; i < ARRAY_LEN(face); ++i) { put(dir, "terakhir", face[i]); a = store_load(); CHECK(!a.lock_face && !a.lock_stays, "%s", face[i]); }
-        /* The time zone: the Disc's own, unless another one was chosen. Then only its name is kept. */
-        put(dir, "terakhir", "kunci=1\n"); CHECK(!store_load().zone[0]); strcpy(b.zone, "America/Argentina/Buenos_Aires"); store_save(&b); { char *is = read_file(at_dir(dir, "terakhir"), 9000, NULL); CHECK(is && strstr(is, "\nzona=America/Argentina/Buenos_Aires\n")); free(is); } store_init(dir); a = store_load(); CHECK(!strcmp(a.zone, b.zone), "%s", a.zone); b.zone[0] = '\0'; store_save(&b); { char *is = read_file(at_dir(dir, "terakhir"), 9000, NULL); CHECK(is && !strstr(is, "zona=")); free(is); } store_init(dir); CHECK(!store_load().zone[0]);
-        static const char *const far[] = {"zona=", "zona=012345678901234567890123456789012345678901234567890123456789"}; for (size_t i = 0; i < ARRAY_LEN(far); ++i) { put(dir, "terakhir", far[i]); CHECK(!store_load().zone[0], "%s", far[i]); }
         /* The same again isn't written again. */
         char file[400]; snprintf(file, sizeof(file), "%s/terakhir", dir); store_init(dir); store_save(&b); unlink(file); store_save(&b); CHECK(!file_exists(file)); ++b.position_ms; store_save(&b); CHECK(file_exists(file));
     }
@@ -1061,9 +1010,6 @@ static void test_light(const char *root)
     time_skip += 21000; power_update(USE_PAUSED); CHECK(hw.screen == 8 && power_screen_dim(), "%d", hw.screen); power_light(10); CHECK(hw.screen <= 10 && hw.screen >= 4 && power_screen_dim(), "%d", hw.screen); power_touch(); CHECK(hw.screen == 10 && !power_screen_dim());
     time_skip += 31000; power_update(USE_PAUSED); CHECK(hw.screen == 0); power_light(25); CHECK(hw.screen == 0 && power_screen_off()); power_wake(false); CHECK(hw.screen == 25); /* nothing lights up by itself */
     power_dark(); power_wake(true); CHECK(hw.screen == 1); power_light(30); CHECK(hw.screen == 1); power_show(); CHECK(hw.screen == 30, "%d", hw.screen);
-    /* The app was busy when somebody pressed the key: the time to look at it begins when there is something to be seen. */
-    for (int late = 6; late < 20; late += 6) { power_dark(); power_wake(true); time_skip += (unsigned)late * 1000; power_update(USE_LOCKED); CHECK(hw.screen == 1 && !power_screen_dim() && !power_screen_off(), "%d sesudah %d detik", hw.screen, late); power_show(); CHECK(hw.screen == 30, "%d", hw.screen); time_skip += 5000; power_update(USE_LOCKED); CHECK(hw.screen == 30 && !power_screen_dim(), "%d", hw.screen); time_skip += 1000; power_update(USE_LOCKED); CHECK(hw.screen == 7 && power_screen_dim(), "%d", hw.screen); }
-    power_touch();
     power_light(0); CHECK(hw.screen == 60 && !file_exists(memo)); power_light(100); CHECK(hw.screen == 60, "%d", hw.screen); power_light(90); CHECK(hw.screen == 60); /* never brighter than it is set */
     power_light(15); power_restore(); CHECK(hw.screen == 60 && !file_exists(memo)); power_light(15); CHECK(hw.screen == 15); /* back after a look elsewhere */
     /* The program ended without a goodbye: the next one doesn't take the light of the night for what the Disc is set to. */
@@ -1071,70 +1017,6 @@ static void test_light(const char *root)
     CHECK(file_exists(memo)); power_init(memo); CHECK(hw.screen == 60 && !file_exists(memo), "%d", hw.screen); power_light(15); power_light(0); CHECK(hw.screen == 60);
     static const char *const bad[] = {"", "x", "%s", "%s 0", "%s -5", "%s 101", "%s 99999999999", "lain 30"}; char id[40]; boot_name(id); CHECK(id[0]); for (size_t i = 0; i < ARRAY_LEN(bad); ++i) { char is[90]; snprintf(is, sizeof(is), bad[i], id); write_file(memo, is, strlen(is)); hw.screen = 45; power_init(memo); CHECK(hw.screen == 45, "%zu: %d", i, hw.screen); power_light(15); power_light(0); CHECK(hw.screen == 45); }
     hw.screen = 5; power_init(memo); power_light(20); CHECK(hw.screen == 5); power_restore(); power_init("/proc/tidak/bisa"); power_light(20); power_restore(); hw.screen = 60; time_skip = was;
-}
-
-/* A light that belongs to this app, brighter or darker than the Disc's. It is never taken for the Disc's own. */
-static void test_own_light(const char *root)
-{
-    extern uint64_t time_skip; uint64_t was = time_skip; char memo[400], id[40]; snprintf(memo, sizeof(memo), "%s/terang", root); boot_name(id); hw.screen = 60; power_times(30, 300, 8); power_init(memo); CHECK(power_of_disc() == 60 && !file_exists(memo));
-    power_own(80); CHECK(hw.screen == 80 && power_of_disc() == 60 && file_exists(memo), "%d", hw.screen); power_light(20); CHECK(hw.screen == 20, "%d", hw.screen); power_light(90); CHECK(hw.screen == 80, "%d", hw.screen); power_light(0); CHECK(hw.screen == 80, "%d", hw.screen); /* the night gets no brighter than the day here */
-    power_own(30); CHECK(hw.screen == 30); power_light(50); CHECK(hw.screen == 30, "%d", hw.screen); power_own(0); CHECK(hw.screen == 50 && file_exists(memo), "%d", hw.screen); power_light(0); CHECK(hw.screen == 60 && !file_exists(memo), "%d", hw.screen);
-    /* Dim is a quarter of it, and dark stays dark. */
-    power_own(80); power_touch(); time_skip += 21000; power_update(USE_PAUSED); CHECK(hw.screen == 20 && power_screen_dim(), "%d", hw.screen); power_own(40); CHECK(hw.screen == 10 && power_screen_dim(), "%d", hw.screen); power_touch(); CHECK(hw.screen == 40); time_skip += 31000; power_update(USE_PAUSED); CHECK(hw.screen == 0); power_own(100); CHECK(hw.screen == 0 && power_screen_off()); power_wake(false); CHECK(hw.screen == 100, "%d", hw.screen);
-    power_restore(); CHECK(hw.screen == 60 && !file_exists(memo) && power_of_disc() == 60, "%d", hw.screen); power_light(0); CHECK(hw.screen == 60, "%d", hw.screen);
-    /* While it is slid not every step is written, but the last one is, as soon as it rests. */
-    power_own(70); CHECK(unlink(memo) == 0); for (int i = 71; i <= 90; ++i) { time_skip += 30; power_own(i); CHECK(power_update(USE_PAUSED) <= 1000); } CHECK(hw.screen == 90 && !file_exists(memo), "%d", hw.screen); time_skip += 1100; power_update(USE_PAUSED); char *kept = read_file(memo, 80, NULL), want[80]; snprintf(want, sizeof(want), "%s 60 90\n", id); CHECK(kept && !strcmp(kept, want), "%s", kept ? kept : "-");
-    /* The program ended without a goodbye, lit, dim, and dark: the Disc gets its own light back. Something else was set on the Disc since: that is its own. */
-    static const struct { int left, set, kept; } ends[] = {{90, 60, 60}, {22, 60, 60}, {0, 60, 60}, {1, 60, 60}, {75, 60, 75}, {60, 60, 60}, {80, 10, 10}, {20, 10, 10}, {40, 10, 40}, {40, 60, 40}, {21, 60, 21}, {2, 60, 2}}; for (size_t i = 0; i < ARRAY_LEN(ends); ++i) { char row[90]; snprintf(row, sizeof(row), "%s %d %d\n", id, ends[i].set, ends[i].set == 10 ? 80 : 90); write_file(memo, row, strlen(row)); hw.screen = ends[i].left; power_init(memo); CHECK(hw.screen == ends[i].kept && power_of_disc() == ends[i].kept && !file_exists(memo), "%d sesudah %s", hw.screen, row); }
-    { char row[90]; snprintf(row, sizeof(row), "%s 60\n", id); write_file(memo, row, strlen(row)); hw.screen = 4; power_init(memo); CHECK(hw.screen == 60 && !file_exists(memo), "%d", hw.screen); } /* the versions before only ever made it darker, and didn't say how dark */
-    static const char *const odd[] = {"%s 60 x", "%s 60 101", "%s 60 -1", "%s 60 0", "%s 0 45", "lain 60 45"}; for (size_t i = 0; i < ARRAY_LEN(odd); ++i) { char row[90]; snprintf(row, sizeof(row), odd[i], id); write_file(memo, row, strlen(row)); hw.screen = i < 4 ? 61 : 45; power_init(memo); CHECK(hw.screen == (i < 4 ? 61 : 45), "%zu: %d", i, hw.screen); }
-    hw.screen = 60; power_init(memo); power_own(-5); CHECK(hw.screen == 60); power_own(500); CHECK(hw.screen == 100, "%d", hw.screen); power_own(0); CHECK(hw.screen == 60 && !file_exists(memo)); free(kept); power_restore(); time_skip = was;
-}
-
-/* The driver may know only a few steps. What was set reads a little different then, and that alone is nobody's choice. */
-static void test_light_steps(const char *root)
-{
-    extern int disc_hw_screen_set(unsigned int percent); extern uint64_t time_skip; uint64_t was = time_skip; char memo[400], scale[400]; snprintf(memo, sizeof(memo), "%s/terang", root); snprintf(scale, sizeof(scale), "%s/tingkat", root); const char *real = power_scale; power_scale = scale; power_times(30, 300, 8); hw.touch = 1;
-    static const int steps[] = {4, 10, 15, 20, 31, 50, 100, 255, 4095}, discs[] = {100, 40, 7};
-    for (size_t i = 0; i < ARRAY_LEN(steps); ++i) {
-        static char page[4096]; int lost = 0, taken = 0, ends = 0, chosen = 0, at = 0; memset(page, 0, sizeof(page)); snprintf(page, sizeof(page), "%d\n", steps[i]); write_file(scale, page, sizeof(page)); hw.steps = steps[i]; /* the kernel says of each such file that it is a whole page long */
-        for (size_t d = 0; d < ARRAY_LEN(discs); ++d) for (int ours = 2; ours <= 100; ours += 7) {
-            int left[3] = {0};
-            for (int how = 0; how < 3; ++how) { /* it ended lit, dim, or just before the light comes back */
-                disc_hw_screen_set((unsigned int)discs[d]); int disc = hw.screen; unlink(memo); power_init(memo); power_own(ours); if (!file_exists(memo)) continue;
-                if (how == 1) { time_skip += 21000; power_update(USE_PAUSED); } else if (how == 2) { power_dark(); power_wake(true); }
-                left[how] = hw.screen; ++ends; power_init(memo); if (hw.screen != disc || power_of_disc() != disc || file_exists(memo)) { ++lost; at = ours; }
-            }
-            disc_hw_screen_set((unsigned int)discs[d]); unlink(memo); power_init(memo); power_own(ours); disc_hw_screen_set(55); int other = hw.screen; if (!file_exists(memo) || other == left[0] || other == left[1] || other == left[2]) continue;
-            ++chosen; power_init(memo); if (hw.screen != other || power_of_disc() != other || file_exists(memo)) ++taken; /* chosen on the Disc since */
-        }
-        CHECK(!lost && ends > 100, "%d tingkat: %d dari %d tidak kembali, misalnya %d", steps[i], lost, ends, at); CHECK(!taken && chosen > 20, "%d tingkat: %d dari %d ditimpa", steps[i], taken, chosen);
-    }
-    /* It doesn't say how many there are: then every percent counts. */
-    static const char *const bad[] = {"", "x", "0", "-3", "99999999999"}; hw.steps = 0; for (size_t i = 0; i < ARRAY_LEN(bad); ++i) { write_file(scale, bad[i], strlen(bad[i])); hw.screen = 60; unlink(memo); power_init(memo); power_own(83); CHECK(hw.screen == 83); power_init(memo); CHECK(hw.screen == 60 && !file_exists(memo), "%zu: %d", i, hw.screen); }
-    unlink(scale); power_scale = real; hw.screen = 60; power_init(memo); power_restore(); time_skip = was;
-}
-
-/* On a charger, for who wants that: the locked screen gets dim, but not dark. */
-static void test_stays(const char *root)
-{
-    extern uint64_t time_skip; uint64_t was = time_skip; char memo[400]; snprintf(memo, sizeof(memo), "%s/terang", root); hw.screen = 60; hw.touch = 1; power_times(30, 300, 8); power_init(memo);
-    /* It dims as ever. When it would go dark it tells, and stays as it is for as long as it takes, without being asked all the time. */
-    power_stays(true); time_skip += 21000; power_update(USE_PAUSED); CHECK(hw.screen == 15 && !power_stayed(), "%d", hw.screen); time_skip += 10000; int next = power_update(USE_PAUSED); CHECK(hw.screen == 15 && power_screen_dim() && !power_screen_off() && power_stayed() && next >= 1000, "%d, %d", hw.screen, next);
-    for (int i = 0; i < 9; ++i) { time_skip += 3600000; next = power_update(USE_LOCKED); CHECK(hw.screen == 15 && power_stayed() && hw.touch == 1 && next >= 1000, "%d, %d", hw.screen, next); }
-    /* Somebody touches it: bright for as long as the locked screen always is, and dim again. */
-    power_touch(); CHECK(hw.screen == 60 && !power_stayed()); time_skip += 5000; power_update(USE_LOCKED); CHECK(hw.screen == 60); time_skip += 1000; power_update(USE_LOCKED); CHECK(hw.screen == 15 && !power_stayed()); time_skip += 3000; power_update(USE_LOCKED); CHECK(hw.screen == 15 && power_stayed());
-    /* Less light at night counts there too. */
-    power_light(40); CHECK(hw.screen == 10, "%d", hw.screen); power_light(0); CHECK(hw.screen == 15, "%d", hw.screen);
-    /* Taken off the charger it stays for as long as after a touch, but no light comes up: that may be in the middle of the night. Then it is as ever. */
-    power_stays(false); power_update(USE_LOCKED); CHECK(hw.screen == 15 && !power_stayed()); time_skip += 7900; power_update(USE_LOCKED); CHECK(hw.screen == 15, "%d", hw.screen); time_skip += 200; power_update(USE_LOCKED); CHECK(hw.screen == 0 && hw.touch == 0, "%d %d", hw.screen, hw.touch);
-    /* What is dark stays dark, whoever made it so. */
-    power_stays(true); time_skip += 5000; power_update(USE_LOCKED); CHECK(hw.screen == 0 && !power_stayed()); power_wake(false); CHECK(hw.screen == 60 && hw.touch == 1); power_dark(); time_skip += 9000; power_update(USE_LOCKED); CHECK(hw.screen == 0 && !power_stayed());
-    /* One look that finds no charger, as the gauge has it now and then, ends nothing. And while it is bright taking it off changes nothing. */
-    power_wake(false); time_skip += 9000; power_update(USE_LOCKED); CHECK(hw.screen == 15 && power_stayed()); power_stays(false); power_update(USE_LOCKED); time_skip += 1000; power_stays(true); power_update(USE_LOCKED); time_skip += 20000; power_update(USE_LOCKED); CHECK(hw.screen == 15 && power_stayed());
-    power_touch(); time_skip += 4000; power_stays(false); time_skip += 1500; power_update(USE_LOCKED); CHECK(hw.screen == 15, "%d", hw.screen); time_skip += 2700; power_update(USE_LOCKED); CHECK(hw.screen == 0, "%d", hw.screen);
-    /* The time jumped over the dimming: dim all the same. */
-    power_wake(false); power_stays(true); time_skip += 100000; power_update(USE_PAUSED); CHECK(hw.screen == 15 && power_screen_dim() && power_stayed(), "%d", hw.screen); power_stays(false); power_restore(); CHECK(hw.screen == 60); time_skip = was;
 }
 
 /* What was chosen for the sound of each pair of headphones, and where music came from lately. */
@@ -1419,7 +1301,7 @@ static void test_plays(const char *root)
 }
 
 /* The Disc doesn't know what time it is; those who answer on the internet do. */
-extern atomic_bool test_clock_lost, test_no_zone;
+extern atomic_bool test_clock_lost;
 static int clock_of_day(void) { struct tm t; return clock_local(&t) ? t.tm_hour * 60 + t.tm_min : -1; }
 static bool today_is(const char *s) { struct tm t; char is[80]; if (!clock_local(&t)) return false; text_date(is, sizeof(is), &t); return !strcmp(is, s); }
 static void test_clock(const char *root)
@@ -1446,37 +1328,7 @@ static void test_clock(const char *root)
     clock_hear("HTTP/1.1 200 OK\r\nDate: Wed, 28 Dec 2033 14:46:07 GMT\r\n", clock_awake()); CHECK(clock_now() >= then + 10 && clock_now() <= then + 11, "%lld", (long long)clock_now() - then);
     clock_hear("HTTP/1.1 200 OK\r\nDate: Wed, 28 Dec 2033 14:42:57 GMT\r\n", clock_awake()); CHECK(clock_now() >= then - 180 && clock_now() <= then - 179, "%lld", (long long)clock_now() - then);
     /* The Disc's own clock is right after all, because its player has set it. What a server said counts more. */
-    clock_start("/proc/tidak/jam"); test_clock_lost = false; CHECK(llabs((long long)time(NULL) - (long long)clock_now()) <= 1); clock_hear(SAID, clock_awake()); CHECK(clock_now() >= then && clock_now() <= then + 1);
-    /* Where the listener says it is counts more than what the Disc says. */
-    int m = -1; struct tm d; CHECK(clock_disc(&m) && m == 420, "%d", m); clock_zone(zone_named("Asia/Jayapura")); CHECK(clock_of_day() == 23 * 60 + 45 && today_is("Rabu, 28 Desember"), "%d", clock_of_day()); CHECK(clock_there(zone_named("Pacific/Kiritimati"), &d) && d.tm_mday == 29 && d.tm_hour == 4 && d.tm_min == 45); CHECK(clock_there(zone_named("America/St_Johns"), &d) && d.tm_mday == 28 && d.tm_hour == 11 && d.tm_min == 15 && d.tm_wday == 3); CHECK(clock_there(NULL, &d) && d.tm_hour == 21 && d.tm_min == 45);
-    clock_zone(zone_named("Australia/Sydney")); CHECK(clock_of_day() == 60 + 45 && today_is("Kamis, 29 Desember"), "%d", clock_of_day()); /* it is summer there */
-    /* Also where the Disc says nothing, and then only there. */
-    test_no_zone = true; CHECK(!clock_disc(&m) && !clock_there(NULL, &d) && clock_of_day() == 60 + 45); clock_zone(NULL); CHECK(clock_of_day() == -1); test_no_zone = false; CHECK(clock_of_day() == 21 * 60 + 45);
-    clock_start("/proc/tidak/jam"); test_clock_lost = true; clock_zone(zone_named("Asia/Jayapura")); CHECK(clock_of_day() == -1 && !clock_there(zone_named("Asia/Tokyo"), &d) && clock_disc(&m) && m == 420); clock_zone(NULL); test_clock_lost = false; unsetenv("TZ"); tzset();
-}
-
-/* Each zone goes by what the official data says (IANA, 2026f), to the second, also in summer. */
-static long there(time_t t) { struct tm d; return localtime_r(&t, &d) ? d.tm_gmtoff : -1; }
-static void test_zones(void)
-{
-    static const struct { const char *name, *rule; } official[] = {{"Asia/Jakarta", "WIB-7"}, {"Asia/Pontianak", "WIB-7"}, {"Asia/Makassar", "WITA-8"}, {"Asia/Balikpapan", "WITA-8"}, {"Asia/Jayapura", "WIT-9"}, {"Asia/Jerusalem", "IST-2IDT,M3.4.4/26,M10.5.0"}, {"Asia/Beirut", "EET-2EEST,M3.5.0/0,M10.5.0/0"}, {"Asia/Riyadh", "<+03>-3"}, {"Asia/Tehran", "<+0330>-3:30"}, {"Asia/Dubai", "<+04>-4"}, {"Asia/Kabul", "<+0430>-4:30"}, {"Asia/Karachi", "PKT-5"}, {"Asia/Kolkata", "IST-5:30"}, {"Asia/Kathmandu", "<+0545>-5:45"}, {"Asia/Dhaka", "<+06>-6"}, {"Asia/Yangon", "<+0630>-6:30"}, {"Asia/Bangkok", "<+07>-7"}, {"Asia/Singapore", "<+08>-8"}, {"Asia/Manila", "PST-8"}, {"Asia/Shanghai", "CST-8"}, {"Asia/Tokyo", "JST-9"}, {"Asia/Vladivostok", "<+10>-10"}, {"Asia/Magadan", "<+11>-11"}, {"Asia/Kamchatka", "<+12>-12"}, {"Atlantic/Azores", "<-01>1<+00>,M3.5.0/0,M10.5.0/1"}, {"Atlantic/Reykjavik", "GMT0"}, {"Europe/London", "GMT0BST,M3.5.0/1,M10.5.0"}, {"Europe/Paris", "CET-1CEST,M3.5.0,M10.5.0/3"}, {"Europe/Berlin", "CET-1CEST,M3.5.0,M10.5.0/3"}, {"Europe/Kaliningrad", "EET-2"}, {"Europe/Athens", "EET-2EEST,M3.5.0/3,M10.5.0/4"}, {"Europe/Istanbul", "<+03>-3"}, {"Europe/Moscow", "MSK-3"}, {"Europe/Samara", "<+04>-4"}, {"Atlantic/Cape_Verde", "<-01>1"}, {"Africa/Abidjan", "GMT0"}, {"Africa/Lagos", "WAT-1"}, {"Africa/Johannesburg", "SAST-2"}, {"Africa/Cairo", "EET-2EEST,M4.5.5/0,M10.5.4/24"}, {"Africa/Nairobi", "EAT-3"}, {"Indian/Mauritius", "<+04>-4"}, {"Pacific/Honolulu", "HST10"}, {"America/Anchorage", "AKST9AKDT,M3.2.0,M11.1.0"}, {"America/Los_Angeles", "PST8PDT,M3.2.0,M11.1.0"}, {"America/Phoenix", "MST7"}, {"America/Denver", "MST7MDT,M3.2.0,M11.1.0"}, {"America/Mexico_City", "CST6"}, {"America/Chicago", "CST6CDT,M3.2.0,M11.1.0"}, {"America/Bogota", "<-05>5"}, {"America/New_York", "EST5EDT,M3.2.0,M11.1.0"}, {"America/Caracas", "<-04>4"}, {"America/Halifax", "AST4ADT,M3.2.0,M11.1.0"}, {"America/Santiago", "<-04>4<-03>,M9.1.6/24,M4.1.6/24"}, {"America/St_Johns", "NST3:30NDT,M3.2.0,M11.1.0"}, {"America/Sao_Paulo", "<-03>3"}, {"America/Argentina/Buenos_Aires", "<-03>3"}, {"America/Nuuk", "<-02>2<-01>,M3.5.0/-1,M10.5.0/0"}, {"Pacific/Pago_Pago", "SST11"}, {"Pacific/Tahiti", "<-10>10"}, {"Australia/Perth", "AWST-8"}, {"Australia/Darwin", "ACST-9:30"}, {"Australia/Adelaide", "ACST-9:30ACDT,M10.1.0,M4.1.0/3"}, {"Australia/Brisbane", "AEST-10"}, {"Australia/Sydney", "AEST-10AEDT,M10.1.0,M4.1.0/3"}, {"Pacific/Noumea", "<+11>-11"}, {"Pacific/Fiji", "<+12>-12"}, {"Pacific/Auckland", "NZST-12NZDT,M9.5.0,M4.1.0/3"}, {"Pacific/Tongatapu", "<+13>-13"}, {"Pacific/Kiritimati", "<+14>-14"}};
-    CHECK(zone_count() == (int)ARRAY_LEN(official), "%d", zone_count()); CHECK(!zone_at(-1) && !zone_at(zone_count())); int turning = 0;
-    for (int i = 0; i < zone_count(); ++i) {
-        const zone *z = zone_at(i), *before = i ? zone_at(i - 1) : NULL; const char *rule = NULL; CHECK(zone_named(z->name) == z, "%s", z->name); CHECK(z->region >= 0 && z->region < ZONES_REGIONS && (!before || before->region < z->region || (before->region == z->region && before->ahead <= z->ahead)), "%s", z->name);
-        for (int l = 0; l < LANG_COUNT; ++l) { CHECK(z->places[l] && z->places[l][0], "%s %d", z->name, l); for (int k = 0; k < i; ++k) CHECK(strcmp(zone_at(k)->places[l], z->places[l]), "%s", z->places[l]); }
-        for (size_t k = 0; k < ARRAY_LEN(official); ++k) if (!strcmp(official[k].name, z->name)) rule = official[k].rule;
-        CHECK(rule != NULL, "%s", z->name); if (!rule) continue;
-        setenv("TZ", rule, 1); tzset(); int wrong = 0, turns = 0; long long at = 0;
-        for (time_t t = 1798761600; t < 2145916800; t += 21600) { /* all of 2027 to 2037 */
-            if (there(t) != zone_minutes(z, t) * 60L && !wrong++) at = t;
-            if (there(t) == there(t + 21600)) continue;
-            time_t a = t, b = t + 21600; while (b - a > 1) { time_t c = a + (b - a) / 2; if (there(c) == there(a)) a = c; else b = c; } ++turns; if ((there(a) != zone_minutes(z, a) * 60L || there(b) != zone_minutes(z, b) * 60L) && !wrong++) at = b;
-        }
-        CHECK(wrong == 0, "%s (%s): %d kali, pertama %lld", z->name, rule, wrong, at); CHECK(turns == (strchr(rule, ',') ? 22 : 0), "%s %d", z->name, turns); turning += turns > 0;
-    }
-    CHECK(turning == 20, "%d", turning); unsetenv("TZ"); tzset();
-    static const char *const none[] = {"", "Asia", "asia/jakarta", "Asia/Jakarta ", "Asia/Jakart", "Bulan/Kawah", "../../etc/passwd", "WIB"}; for (size_t i = 0; i < ARRAY_LEN(none); ++i) CHECK(!zone_named(none[i]), "%s", none[i]);
-    static const struct { int minutes; const char *says; } said[] = {{420, "GMT+7"}, {345, "GMT+5:45"}, {-210, "GMT−3:30"}, {0, "GMT+0"}, {-660, "GMT−11"}, {840, "GMT+14"}, {-30, "GMT−0:30"}, {630, "GMT+10:30"}}; char s[40]; for (size_t i = 0; i < ARRAY_LEN(said); ++i) { zone_text(s, sizeof(s), said[i].minutes); CHECK(!strcmp(s, said[i].says), "%s, bukan %s", s, said[i].says); } s[4] = 'x'; zone_text(s, 4, 420); CHECK(!strcmp(s, "GMT"), "%s", s);
+    clock_start("/proc/tidak/jam"); test_clock_lost = false; CHECK(llabs((long long)time(NULL) - (long long)clock_now()) <= 1); clock_hear(SAID, clock_awake()); CHECK(clock_now() >= then && clock_now() <= then + 1); clock_start("/proc/tidak/jam"); unsetenv("TZ"); tzset();
 }
 
 /* What was heard in each month. The day is what a server says, an hour before midnight where the listener is, unless told otherwise. */
@@ -1511,8 +1363,6 @@ static void test_months(const char *root)
     /* The month ends while music plays: midnight where the listener is, not in Greenwich. */
     clock_hear("HTTP/1.1 200 OK\r\nDate: Sat, 31 Dec 2033 16:59:00 GMT\r\n", clock_awake()); hear(l, "a", 100, 1); CHECK(months_list(all, 14) == 1 && all[0].plays == 27); clock_hear("HTTP/1.1 200 OK\r\nDate: Sat, 31 Dec 2033 17:00:01 GMT\r\n", clock_awake()); hear(l, "e", 60, 1);
     CHECK(months_list(all, 14) == 2 && all[0].month == JAN && all[0].plays == 1 && all[1].month == DEC && all[1].plays == 27 && all[1].seconds == 20659, "%d %d", all[0].month, all[1].plays); CHECK(!strcmp(best_of(l, JAN), "60 s 1x | e:1 | Awan:60(e)"), "%s", best_of(l, JAN)); CHECK(strstr(best_of(l, DEC), "f:9 a:6 e:5"), "%s", best_of(l, DEC)); CHECK(months_list(all, 1) == 1 && all[0].month == JAN);
-    /* Another zone can be in another month, also an earlier one: each keeps what was heard in it. */
-    clock_zone(zone_named("America/New_York")); hear(l, "a", 100, 1); CHECK(months_list(all, 14) == 2 && all[1].month == DEC && all[1].plays == 28 && all[0].plays == 1, "%d %d", all[1].plays, all[0].plays); clock_zone(zone_named("Asia/Jakarta")); hear(l, "e", 60, 1); CHECK(months_list(all, 14) == 2 && all[0].month == JAN && all[0].plays == 2 && all[1].plays == 28, "%d %d", all[0].plays, all[1].plays); clock_zone(NULL);
     /* The Disc was off and its clock is lost: that is the latest of all, whatever there is from before. Then the clock is right, a month later. */
     months_stop(); clock_start("/proc/tidak/jam"); months_start(p); hear(l, "b", 10, 1); CHECK(months_list(all, 14) == 3 && all[0].month == 0 && all[0].plays == 1 && all[1].month == JAN && all[2].month == DEC); months_stop(); clock_start("/proc/tidak/jam"); day_is("Wed, 01 Feb 2034"); months_start(p);
     CHECK(months_list(all, 14) == 3 && all[0].month == FEB && all[0].plays == 1 && all[1].month == JAN); hear(l, "b", 10, 1); CHECK(!strcmp(best_of(l, FEB), "20 s 2x | b:2 | Senja:20(b)"), "%s", best_of(l, FEB)); snprintf(file, sizeof(file), "%s/0000-00", p); CHECK(!file_exists(file));
@@ -1662,7 +1512,7 @@ int main(int argc, char **argv)
     test_places(root);
     test_sounds(root);
     test_sizes();
-    test_light(root); test_own_light(root); test_light_steps(root); test_stays(root);
+    test_light(root);
     test_script();
     test_joins(root);
     test_dates();
@@ -1673,11 +1523,10 @@ int main(int argc, char **argv)
     test_plays(root);
     test_folders(root);
     test_order();
-    test_clock(root); test_zones();
+    test_clock(root);
     test_months(root);
     test_equalizer();
     test_cross();
-    test_rate();
     test_dsd(root);
     test_cell();
     test_usage(root);

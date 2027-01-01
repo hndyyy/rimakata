@@ -37,6 +37,9 @@ void bt_disconnect(void);
 void bt_again(void);
 /* "AA:BB:CC:DD:EE:FF" and nothing else, for it ends up in commands. */
 bool bt_is_address(const char *s);
+/* What the headphones and the radio agreed on: "SBC", "AAC", "aptX" and the like. Costs a moment, so it is asked once for each
+ * pair of headphones that is connected. False when nobody says. */
+bool bt_codec(const char *address, char *out, size_t size);
 
 /* For tests. The addresses that are connected right now, or -1 when the system can't tell; and how often to look. */
 extern int (*bt_links)(char (*list)[18], int max);

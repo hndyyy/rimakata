@@ -49,7 +49,7 @@ static struct {
     bool search, scan, join, rest, online, again;
     lyrics_song songs[MAX_SONGS];
     int count;
-    wifi_net picked; /* by hand, for join; without a name there is none */
+    char hex[65], password[64];
     int (*errand)(wifi_result, atomic_bool *);
     int (*due)(void);
     bool (*beside)(wifi_result, atomic_bool *);
@@ -848,15 +848,12 @@ static void *run(void *unused)
         if (ask.join) {
             ask.join = false;
             retry_at = 0;
-            wifi_net picked = ask.picked;
-            ask.picked.hex[0] = '\0';
-            pthread_mutex_unlock(&lock);
-            if (connected)
+            if (connected) {
+                pthread_mutex_unlock(&lock);
                 wifi_down();
-            connected = false;
-            if (picked.hex[0])
-                wifi_first(picked.hex, picked.mhz);
-            pthread_mutex_lock(&lock);
+                connected = false;
+                pthread_mutex_lock(&lock);
+            }
         } else if (ask.scan) {
             ask.scan = false;
             pthread_mutex_unlock(&lock);
@@ -1148,11 +1145,6 @@ bool lyrics_join(const char *hex, const char *password)
         return false;
     pthread_mutex_lock(&lock);
     ask.join = true;
-    ask.picked = (wifi_net){0};
-    snprintf(ask.picked.hex, sizeof(ask.picked.hex), "%s", hex);
-    for (int i = 0; i < net_count; ++i)
-        if (!strcmp(nets[i].hex, hex))
-            ask.picked.mhz = nets[i].mhz;
     interrupt = true;
     scanned = SCAN_NONE;
     pthread_cond_signal(&wake);

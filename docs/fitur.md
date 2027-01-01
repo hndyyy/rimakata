@@ -14,10 +14,9 @@ Halaman layarnya ada di `ui.c` untuk semua fitur, dan tulisannya di `text.c`. Ko
 
 | Fitur | File | Bagian uji |
 |---|---|---|
-| Putar, jeda, geser waktu, antrean, acak, ulangi | `player.c` `queue.c` | **`layar-play`** **`pemutar-basic`** `pemutar-awal` `pemutar-storm` `pemutar-units` `layar-moment` `layar-rim` |
+| Putar, jeda, geser waktu, antrean, acak, ulangi | `player.c` `queue.c` | **`layar-play`** **`pemutar-basic`** `pemutar-storm` `pemutar-units` `layar-moment` `layar-rim` |
 | Lagu rusak dan format yang ditolak | `decoder.c` `player.c` | **`pemutar-bad`** `tolak` `buta` `layar-macet` |
 | Tanpa jeda antar lagu, dan jam kartu suara yang berbeda dari jam sistem | `player.c` `audio_out.c` | **`pemutar-gapless`** **`pemutar-clocks`** `layar-silang` |
-| Bluetooth: lagu dengan sample rate berbeda tanpa membangunkan headphone lagi | `rate.c` `player.c` `audio_out.c` | **`pemutar-satu-laju`** **`inti`** **`layar-nirkabel2`** `pemutar-bluetooth` `layar-nirkabel` |
 | Lanjut otomatis saat antrean habis | `queue.c` | **`layar-lanjut`** **`layar-tambahan`** `layar-silang` |
 | Lagu panjang: tempatnya diingat, lompat 15 detik | `store.c` | **`layar-panjang`** **`layar-tempat`** |
 | DSD | `dsd.c` `decoder.c` | **`layar-dsd`** **`pemutar-dsd`** |
@@ -31,8 +30,11 @@ Halaman layarnya ada di `ui.c` untuk semua fitur, dan tulisannya di `text.c`. Ko
 | Colokan: DAC, volume, balans, filter, ReplayGain | `audio_out.c` | **`pemutar-tune`** **`pemutar-sigap`** **`pemutar-halus`** `pemutar-sleep` |
 | Halaman volume dan tombolnya | `power.c` | **`layar-volume`** `pemutar-sigap` |
 | Equalizer dan crossfeed | `eq.c` | **`layar-eq`** **`layar-crossfeed`** `inti` |
+| Kurva equalizer dari kartu, yang ditulis AutoEQ, di `eq/` | `autoeq.c` | **`layar-eq`** `inti` |
+| ReplayGain menurut tag, dan tingkat suara yang sama untuk semua lagu | `player.c` | **`pemutar-tune`** `inti` |
+| Kodek yang disepakati headphone dan radionya | `bt.c`, `src/bt.sh` | **`layar-nirkabel`** `bluetooth` |
 | Suara untuk tiap headphone dan DAC | `store.c` `eq.c` | **`layar-alat`** |
-| Bluetooth: menyalakan, memasangkan, menyambung | `bt.c`, `src/bt.sh` | **`bluetooth`** **`layar-tunggu`** **`layar-tunggu2`** **`layar-nirkabel`** **`pemutar-bluetooth`** `pemutar-jeda` `pemutar-awal` `layar-nyaman2` |
+| Bluetooth: menyalakan, memasangkan, menyambung | `bt.c`, `src/bt.sh` | **`bluetooth`** **`layar-tunggu`** **`layar-tunggu2`** **`layar-nirkabel`** **`pemutar-bluetooth`** `pemutar-jeda` `layar-nyaman2` |
 | Berpindah ke headphone lain dan melepasnya di tengah lagu, ketukan ganda | `bt.c` `player.c` `audio_out.c` | **`layar-pindah`** **`layar-pindah2`** **`layar-pindah3`** **`layar-pindah4`** **`pemutar-pindah`** `layar-nirkabel` |
 | Tombol di headphone Bluetooth: putar, jeda, ganti lagu | `remote.c` | **`tombol`** **`tombol-bus`** (dengan `dbus-daemon` yang asli) **`layar-tombol`** **`layar-tombol2`** **`layar-tombol3`** **`layar-tombol4`** |
 | Bluetooth putus dan kembali, lagu lanjut sendiri | `bt.c` | **`layar-kembali`** **`layar-kembali2`** **`layar-kembali3`** **`layar-kembali4`** `layar-nirkabel` |
@@ -45,9 +47,14 @@ Halaman layarnya ada di `ui.c` untuk semua fitur, dan tulisannya di `text.c`. Ko
 | Fitur | File | Bagian uji |
 |---|---|---|
 | Membaca kartu dan tag | `library.c` `tags.c` | **`inti`** **`layar-card`**; dengan kartu sungguhan: bagian `real`, lihat [Pengujian](catatan-pengembangan.md#4-pengujian) |
+| Daftar `.m3u` dari kartu dijadikan playlist sendiri, dan playlist sendiri diekspor sebagai `.m3u` | `lists.c` | **`layar-browse`** `inti` |
+| Satu file berisi semua yang diingat aplikasi, dan memulihkannya | `backup.c` | **`layar-tentang`** `inti` |
 | Album, artis, genre, lagu, daftar panjang | `library.c` `roll.c` | **`layar-browse`** **`layar-shots`** `layar-geser` |
 | Folder | `folders.c` | **`layar-folder`** `inti` |
 | Urutan album dan lagu | `library.c` | **`layar-pilah`** |
+| Bintang lagu, dan dua daftar yang terisi sendiri: yang berbintang dan yang lama tak diputar | `stars.c` `plays.c` | **`inti`** `layar-browse` |
+| Apa yang didengar, untuk dilihat di komputer: `dimainkan.csv` di folder data | `plays.c` | **`inti`** `layar-browse` |
+| Rangkuman setahun, di atas bulan-bulannya | `months.c` | **`inti`** `layar-bulan` |
 | Pencarian, juga yang salah ketik | `search.c` | **`layar-cari`** **`layar-cari2`** `layar-ketik4` `inti` |
 | Papan ketik: pencarian, sandi Wi-Fi, nama playlist | | **`layar-ketik`** **`layar-ketik2`** **`layar-ketik3`** **`layar-ketik4`** `layar-cari` `layar-nama` `layar-net` |
 | Disukai dan playlist: buat, isi, ganti nama, hapus | `lists.c` | **`layar-browse`** **`layar-nama`** **`layar-nyaman3`** `layar-geser` `inti` |
@@ -62,14 +69,16 @@ Halaman layarnya ada di `ui.c` untuk semua fitur, dan tulisannya di `text.c`. Ko
 | Fitur | File | Bagian uji |
 |---|---|---|
 | Lirik berjalan, geser waktunya | `lrc.c` | **`layar-lyrics`** `inti` |
+| Lirik per kata (karaoke, `<mm:ss.xx>`), dan offset yang ditulis balik ke `.lrc` | `lrc.c` | **`layar-lyrics`** **`layar-polos`** `inti` |
+| ListenBrainz: lagu yang didengar dikirim ke server sendiri, dengan token di `listenbrainz.txt` | `scrobble.c` `http.c` | **`jaringan`** `layar-privasi` |
 | Lirik tanpa waktu | `lrc.c` | **`layar-polos`** `layar-huruf2` |
 | Ukuran lirik | `draw.c` | **`layar-huruf`** **`layar-huruf2`** **`layar-huruf3`** |
 | Terjemahan lirik, dari file | `lrc.c` | **`layar-terjemah`** `inti` |
-| Pakai atau tanpa terjemahan, mengunduhnya di latar belakang, jatah yang habis | `ui.c` `translate.c` `lyrics.c` | **`terjemahan`** **`terjemahan2`** **`terjemahan3`** **`terjemahan4`** **`terjemahan5`** **`layar-terjemah2`** **`layar-terjemah3`** **`layar-terjemah4`** **`layar-terjemah5`** **`layar-terjemah6`** **`layar-terjemah7`** **`layar-terjemah8`** **`layar-terjemah9`** **`layar-terjemah10`** **`layar-terjemah11`** **`layar-terjemah12`** **`layar-terjemah13`** **`layar-terjemah14`** **`layar-terjemah15`** `inti` `jaringan` `layar-besar3` |
+| Terjemahan lirik, lewat internet | `translate.c` `lyrics.c` | **`terjemahan`** **`terjemahan2`** **`terjemahan3`** **`terjemahan4`** **`layar-terjemah2`** **`layar-terjemah3`** **`layar-terjemah4`** **`layar-terjemah5`** **`layar-terjemah6`** **`layar-terjemah7`** **`layar-terjemah8`** **`layar-terjemah9`** `inti` `jaringan` `layar-besar3` |
 | Latar lirik | `cover.c` `draw.c` | **`layar-latar`** |
 | Mencari lirik: LRCLIB, sumber cadangan, HTTPS | `lyrics.c` `http.c` `roots.c` | **`jaringan`** **`layar-net`** **`layar-sumber`** |
 | Unduh lirik sekaligus | `lyrics.c` | **`lirik-banyak`** **`lirik-banyak2`** **`layar-unduh`** **`layar-unduh2`** **`layar-unduh3`** **`layar-unduh4`** |
-| Wi-Fi, dan mencoba dulu saluran yang terakhir berhasil | `wifi.c`, `src/wifi.sh` | **`wifi`** **`wifi2`** **`jaringan`** **`layar-net`** |
+| Wi-Fi | `wifi.c`, `src/wifi.sh` | **`jaringan`** **`layar-net`** |
 | Privasi: yang boleh keluar dari Disc | `lyrics.c` `wifi.c` | **`layar-privasi`** `layar-unduh4` |
 
 ## Layar dan kenyamanan
@@ -79,19 +88,14 @@ Halaman layarnya ada di `ui.c` untuk semua fitur, dan tulisannya di `text.c`. Ko
 | Logo pembuka, layar pertama | `splash.c` `logo.c` `main.c` | **`layar-pembuka`** **`utama`** |
 | Kenalan pada pembukaan pertama | | **`layar-kenalan`** |
 | Susunan Pengaturan: petak dan kelompoknya | | **`layar-atur`** **`layar-atur2`** **`layar-atur3`** |
-| Panel cepat yang ditarik dari tepi atas | | **`layar-panel`** **`layar-panel3`** **`layar-panel4`** **`layar-panel5`** **`layar-panel6`** **`layar-panel7`** `layar-geser` `layar-nyaman` `layar-moment` |
-| Kecerahan Rimakata sendiri, dan mengembalikan kecerahan Disc | `power.c` `store.c` | **`layar-panel2`** **`layar-redup`** `layar-power` |
 | Lama layar menyala, redup, kunci | `power.c` | **`layar-power`** **`layar-layar`** **`layar-kunci`** `layar-silent` |
-| Wajah layar kunci: Angka, Jarum, Sampul, Piringan | `face.c` `cover.c` | **`layar-wajah`** **`layar-wajah2`** **`layar-wajah4`** **`layar-wajah5`** `layar-kunci` `layar-isi` |
-| Jam meja: tetap menyala saat diisi daya | `power.c` | **`layar-wajah3`** **`layar-wajah6`** **`inti`** `layar-power` |
 | Jam dan tanggal di layar kunci | `clock.c` | **`layar-jam`** **`layar-jam2`** |
-| Zona waktu menurut wilayah | `zone.c` `clock.c` | **`inti`** **`layar-zona`** **`layar-zona2`** **`layar-zona3`** **`layar-zona4`** `layar-jam` |
 | Mode malam | `power.c` | **`layar-redup`** |
 | Huruf menu besar | `draw.c` | **`layar-besar1`** **`layar-besar2`** **`layar-besar3`** **`layar-besar4`** **`layar-besar5`** **`layar-besar6`** **`layar-besar7`** **`layar-besar8`** **`layar-besar9`** **`layar-besar10`** **`layar-besar11`** **`layar-besar12`** **`layar-besar13`** **`layar-besar14`** **`layar-besar15`** **`layar-besar16`** (empat bahasa, menu dan halaman) **`layar-menu1`** **`layar-menu2`** **`layar-menu3`** **`layar-menu4`** (halaman di balik menu lagu) |
 | Warna menu | `draw.c` | **`layar-warna`** |
 | Jari yang meleset, ketukan ganda, menggulir | `draw.c` `roll.c` | **`layar-nyaman`** **`layar-jari`** **`layar-dobel`** **`layar-dobel2`** `layar-rim` `layar-moment` |
 | Kecepatan menggambar | `draw.c` `roll.c` `main.c` | **`laju`** |
-| Info lagu, kartu Bagikan | `tags.c` | **`layar-info`** **`layar-share`** **`layar-shareweb`** `layar-nirkabel2` |
+| Info lagu, kartu Bagikan | `tags.c` | **`layar-info`** **`layar-share`** **`layar-shareweb`** |
 | Empat bahasa | `text.c` | **`layar-shots`** `layar-besar1` dan banyak bagian lain di akhirnya |
 | Ketukan acak | | **`layar-acak-1`** **`layar-acak-2`** |
 
@@ -128,8 +132,6 @@ Halaman layarnya ada di `ui.c` untuk semua fitur, dan tulisannya di `text.c`. Ko
 | `ui.c` di satu halaman | bagian halamannya, `layar-shots`, `layar-moment`, `'layar-besar*'`, `'layar-menu*'` |
 | `draw.c`, `roll.c`, atau `text.c` | `'layar-besar*'` `'layar-menu*'` `'layar-huruf*'` `layar-shots` `layar-jari` `laju` |
 | `store.c` (isi file simpanan) | `inti` `layar-resume` `layar-careful`, lalu `periksa.sh silang` |
-| `power.c` (cahaya layar) | `layar-power` `layar-redup` `layar-panel2` `layar-wajah3` `layar-kunci` `layar-layar` |
-| `clock.c` atau `zone.c` | `inti` `layar-jam` `layar-jam2` `'layar-zona*'` `layar-redup` `layar-bulan` |
 | `library.c` (isi `koleksi`) | `inti` `layar-card` `layar-baru`, lalu `periksa.sh silang` |
 | `player.c` atau `audio_out.c` | `'pemutar-*'` `layar-play` `layar-silang`, lalu `periksa.sh mips` |
 | `lyrics.c` (utas yang memegang Wi-Fi) | `jaringan` `'lirik-*'` `'pembaruan*'` `layar-net` `layar-unduh` `'layar-kabar*'` |

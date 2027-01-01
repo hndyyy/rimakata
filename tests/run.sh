@@ -32,9 +32,6 @@ job terjemahan bash tests/net.sh "$B/test_net" terjemah
 job terjemahan2 bash tests/net.sh "$B/test_net" terjemah2
 job terjemahan3 bash tests/net.sh "$B/test_net" terjemah3
 job terjemahan4 bash tests/net.sh "$B/test_net" terjemah4
-job terjemahan5 bash tests/net.sh "$B/test_net" terjemah5
-job wifi bash tests/net.sh "$B/test_net" wifi
-job wifi2 bash tests/net.sh "$B/test_net" wifi2
 job pembaruan bash tests/net.sh "$B/test_update"
 job pembaruan-kabar bash tests/net.sh "$B/test_update" kabar
 job rilis bash tests/rilis.sh
@@ -43,10 +40,10 @@ job inti "$B/test_core" tests/contoh
 job tombol "$B/test_remote"
 job tombol-bus python3 tests/bus.py "$B/test_remote"
 for s in 1 2; do job "layar-acak-$s" bash tests/ui.sh "$B/sim" wild $s; done
-for p in wajah wajah2 wajah3 wajah4 wajah5 wajah6 zona zona2 zona3 zona4 panel panel2 panel3 panel4 panel5 panel6 panel7 panjang tempat sel pakai pakai2 bulan bulan2 bulan3 kabar kabar2 privasi sumber resume silent shots power nirkabel nirkabel2 pindah pindah2 pindah3 pindah4 terjemah terjemah2 terjemah3 terjemah4 terjemah5 terjemah6 terjemah7 terjemah8 terjemah9 terjemah10 terjemah11 terjemah12 terjemah13 terjemah14 terjemah15 tombol tombol2 tombol3 tombol4 atur atur2 atur3 disc share usb info layar net polos latar tidur play silang warna cari cari2 ketik ketik2 ketik3 ketik4 volume telinga lanjut tambahan kunci lyrics eq crossfeed browse pembuka tunggu tunggu2 baterai rim shareweb isi mati usai diam malam tangan kabel bantal tentang tentang2 serah serah2 jam jam2 baru sering folder urut urut2 urut3 urut4 nama pilah redup besar{1..16} menu1 menu2 menu3 menu4 jari dobel dobel2 nyaman nyaman2 nyaman3 geser macet unduh unduh2 unduh3 unduh4 kembali kembali2 kembali3 kembali4 alat sekaligus riwayat kenalan simpan simpan2 dsd huruf huruf2 huruf3 card careful moment; do job "layar-$p" bash tests/ui.sh "$B/sim" $p 0 "$SHOTS"; done
+for p in panjang tempat sel pakai pakai2 bulan bulan2 bulan3 kabar kabar2 privasi sumber resume silent shots power nirkabel pindah pindah2 pindah3 pindah4 terjemah terjemah2 terjemah3 terjemah4 terjemah5 terjemah6 terjemah7 terjemah8 terjemah9 tombol tombol2 tombol3 tombol4 atur atur2 atur3 disc share usb info layar net polos latar tidur play silang warna cari cari2 ketik ketik2 ketik3 ketik4 volume telinga lanjut tambahan kunci lyrics eq crossfeed browse pembuka tunggu tunggu2 baterai rim shareweb isi mati usai diam malam tangan kabel bantal tentang tentang2 serah serah2 jam jam2 baru sering folder urut urut2 urut3 urut4 nama pilah redup besar{1..16} menu1 menu2 menu3 menu4 jari dobel dobel2 nyaman nyaman2 nyaman3 geser macet unduh unduh2 unduh3 unduh4 kembali kembali2 kembali3 kembali4 alat sekaligus riwayat kenalan simpan simpan2 dsd huruf huruf2 huruf3 card careful moment; do job "layar-$p" bash tests/ui.sh "$B/sim" $p 0 "$SHOTS"; done
 for p in utama buta mati tolak bandel lagi; do job "$p" bash tests/ui.sh "$B/test_main" $p; done
 for p in rusak baca jejak; do job "gambar-$p" "$B/test_cover" tests/gambar $p; done
-for p in jeda gapless dsd satu-laju clocks bluetooth pindah sigap halus usb lain awal sleep charge basic storm units tune bad; do job "pemutar-$p" "$B/test_player" $p; done
+for p in jeda gapless dsd clocks bluetooth pindah sigap halus usb lain sleep charge basic storm units tune bad; do job "pemutar-$p" "$B/test_player" $p; done
 [ "$B" = --daftar ] && exit
 wait
 bad=0

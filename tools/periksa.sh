@@ -29,7 +29,6 @@
 cd "$(dirname "$0")/.." || exit 2
 DEPS=${DEPS:-$HOME/rimakata-dev}; B=$DEPS/build/make/pc; OUT=$PWD/build/periksa; LAMA=$DEPS/lama; mkdir -p "$OUT/gambar"
 export RIMAKATA_DECODER=$B/libfake.so RIMAKATA_ALSA=$B/libfakealsa.so
-export G_SLICE=always-malloc # untuk QEMU 6.2: tanpa ini program yang dijalankan dari beberapa utas kadang tidak pernah mulai (gitlab.com/qemu-project/qemu/-/issues/285)
 CORES=$(nproc); START=$SECONDS
 version() { sed -n 's/^VERSION := //p' "${1:-.}/Makefile"; }
 fail() { echo "BERHENTI: $*"; exit 1; }
@@ -47,7 +46,7 @@ build() { # <build folder> <targets...>: says only what went wrong
 }
 programs_for() { # <parts...>: which programs they need
     local p n; for p in "$@"; do for n in $(bash tests/run.sh --daftar); do [[ $n == $p ]] && case $n in
-        layar-*) echo sim;; pemutar-*) echo test_player;; gambar-*) echo test_cover;; inti) echo test_core;; tombol|tombol-bus) echo test_remote;; jaringan|wifi*|lirik-*|terjemahan*) echo test_net;; pembaruan|pembaruan-kabar) echo test_update;;
+        layar-*) echo sim;; pemutar-*) echo test_player;; gambar-*) echo test_cover;; inti) echo test_core;; tombol|tombol-bus) echo test_remote;; jaringan|lirik-*|terjemahan*) echo test_net;; pembaruan|pembaruan-kabar) echo test_update;;
         laju|utama|buta|mati|tolak|bandel|lagi) echo test_main;; esac; done; done | sort -u
 }
 some() { # <build folder> <options of make> -- <parts...>

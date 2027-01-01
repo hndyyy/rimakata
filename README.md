@@ -4,17 +4,13 @@
 
 Pemutar musik dengan lirik berjalan untuk Snowsky Disc: album, artis, genre, playlist, lagu yang disukai, antrean, dan lirik yang mengikuti lagu. Setelan Wi-Fi, Bluetooth, dan equalizer diambil dari Disc, jadi tidak perlu diatur dua kali. Dipasang dari kartu TF; firmware tidak diubah.
 
-> **Status 1.12.5:** memutar lagu, lirik lewat Wi-Fi, unduh banyak lirik sekaligus, headphone Bluetooth dan tombolnya, USB Audio ke AkLIAM PD6, pengisian baterai, pencarian, lagu tanpa jeda, kunci layar, pembukaan yang cepat, dan pembaruan langsung dari Disc sudah terbukti di Disc sungguhan. **Yang lain baru lulus pengujian di komputer, belum dipastikan di Disc:** wajah layar kunci, jam meja, panel cepat, zona waktu, dan Wi-Fi yang lebih cepat menyambung (1.12.5), terjemahan yang diunduh selagi kamu mendengarkan lagu lain, dan Bluetooth tanpa jeda saat sample rate lagunya berganti (1.12.4), terjemahan dari file lirik dan berpindah headphone di tengah lagu (1.12.1), rangkuman bulanan, pemakaian baterai tiap jam, kabar versi baru, pencarian yang memaafkan salah ketik, dan susunan Pengaturan yang lebih ringkas. Begitu juga sebagian fitur dari versi sebelumnya; daftarnya ada di [Yang perlu dipastikan di Disc](#yang-perlu-dipastikan-di-disc). **Jangan memakai 1.1.0: pada percobaan pertama, Disc memulai ulang.**
+> **Status 1.12.2:** memutar lagu, lirik lewat Wi-Fi, unduh banyak lirik sekaligus, headphone Bluetooth dan tombolnya, USB Audio ke AkLIAM PD6, pengisian baterai, pencarian, lagu tanpa jeda, kunci layar, pembukaan yang cepat, dan pembaruan langsung dari Disc sudah terbukti di Disc sungguhan. **Yang lain baru lulus pengujian di komputer, belum dipastikan di Disc:** terjemahan online (1.12.2), terjemahan dari file lirik dan berpindah headphone di tengah lagu (1.12.1), rangkuman bulanan, pemakaian baterai tiap jam, kabar versi baru, pencarian yang memaafkan salah ketik, dan susunan Pengaturan yang lebih ringkas. Begitu juga sebagian fitur dari versi sebelumnya; daftarnya ada di [Yang perlu dipastikan di Disc](#yang-perlu-dipastikan-di-disc). **Jangan memakai 1.1.0: pada percobaan pertama, Disc memulai ulang.**
 
 Yang baru di tiap versi tertulis di [Releases](https://github.com/devarify/rimakata/releases), dan di Disc di **Pengaturan → Tentang Rimakata → Yang baru**.
 
 ![Beranda, layar putar, dan lirik](docs/gambar/layar.png)
 
 ![Layar kunci dengan jam dan tanggal, Penyimpanan, dan equalizer untuk satu headphone](docs/gambar/baru.png)
-
-![Wajah layar kunci: Jarum, Sampul, dan Piringan](docs/gambar/wajah.png)
-
-![Panel cepat, memilih wajah layar kunci, dan zona waktu di Indonesia](docs/gambar/panel.png)
 
 ![Mode malam, beranda dengan huruf besar, dan pilihan urutan](docs/gambar/malam.png)
 
@@ -58,14 +54,13 @@ Sejak 1.6.0, versi baru bisa diambil langsung dari Disc: buka **Pengaturan → T
 - **Dari 1.5.1 atau sebelumnya,** salin 1.6.0 ke kartu sekali dengan [cara lama](docs/panduan-pasang.md#memperbarui).
 
 ## Tombol dan sentuhan
-Empat gerakan yang paling sering dipakai diperagakan di **Cara pakai**, yang tampil sekali saat Rimakata pertama kali dibuka. Mau melihatnya lagi? Buka **Pengaturan → Disc & bantuan → Cara pakai**.
+Tiga gerakan yang paling sering dipakai diperagakan di **Cara pakai**, yang tampil sekali saat Rimakata pertama kali dibuka. Mau melihatnya lagi? Buka **Pengaturan → Disc & bantuan → Cara pakai**.
 
-![Cara pakai: ganti lagu, kembali, buka kunci, dan panel cepat](docs/gambar/cara.png)
+![Cara pakai: ganti lagu, kembali, dan buka kunci](docs/gambar/cara.png)
 
 | Tindakan | Hasil |
 |---|---|
 | Geser ke kanan mulai dari tepi kiri layar | Kembali, di semua layar kecuali papan ketik |
-| Tarik dari tepi paling atas layar ke bawah | [Panel cepat](#panel-cepat): kecerahan, Bluetooth, USB Audio, Equalizer, timer tidur, dan mode malam |
 | Geser kiri / kanan dari tengah, di layar putar atau lirik | Lagu berikutnya / sebelumnya |
 | Geser ke atas di layar putar | Buka lirik |
 | Geser ke bawah di layar putar | Kembali ke daftar |
@@ -85,13 +80,6 @@ Empat gerakan yang paling sering dipakai diperagakan di **Cara pakai**, yang tam
 | Tekan tombol daya saat layar menyala | Layar mati, musik tetap berjalan |
 | Tekan tombol daya atau sentuh layar yang sudah mati | Layar menyala dalam keadaan terkunci, supaya tidak terpencet di saku: [jam dan tanggal](#timer-tidur-layar-dan-baterai), lalu sampul, judul, dan cincin tipis yang menunjukkan jalannya lagu. **Geser ke atas** untuk membuka. Kalau didiamkan, layar mati lagi dan setelah itu hanya tombol daya yang menyalakannya. Lamanya bisa diatur, atau kuncinya dimatikan, di **Pengaturan → Layar & kunci** |
 | Tahan tombol daya 3 detik | Keluar ke player bawaan |
-
-### Panel cepat
-Tarik jari dari tepi paling atas layar ke bawah, di halaman mana pun. Panelnya mengikuti jari, dan di dalamnya ada yang paling sering diubah:
-- **Kecerahan layar.** Geser untuk mengubahnya; boleh lebih terang daripada setelan Disc. Ini hanya berlaku di Rimakata: setelan Disc tidak berubah, dan kecerahannya kembali begitu Rimakata ditutup. Selama mode malam aktif, yang digeser kecerahan malamnya.
-- **Bluetooth, USB Audio, Equalizer, Timer tidur, dan Mode malam,** masing-masing dengan keadaannya. Ketuk untuk membuka halamannya. **Kembali** membawamu ke halaman tempat panelnya ditarik.
-
-Geser ke atas untuk menutupnya. Di layar putar, geser ke bawah dari tengah layar tetap berarti kembali.
 
 ### Tombol di headphone
 Tombol di headphone Bluetooth memutar, menjeda, dan mengganti lagu, juga selagi Disc ada di saku. Tidak ada yang perlu diatur. Dua kali tekan dan tiga kali tekan mengikuti headphone-nya; di kebanyakan headphone artinya lagu berikutnya dan sebelumnya. Yang diberitahukan Rimakata ke headphone hanya apakah musik sedang berjalan, tanpa judul lagu.
@@ -113,8 +101,6 @@ Volume berjalan dari 0 sampai 100, satu angka tiap tekan; dua tekanan cepat dihi
 | Fungsi tombol volume | Diikuti |
 | Mati otomatis (**Auto Power-off**) | Diikuti: kalau selama itu tidak ada lagu yang berjalan dan Disc tidak disentuh, Disc mati |
 | Bahasa | Diikuti; bahasa yang belum ada memakai Inggris |
-| Kecerahan layar | Diikuti, sampai kamu menggesernya di [panel cepat](#panel-cepat). Kalau sesudah itu kamu menggantinya di Disc, itu yang dipakai lagi |
-| Zona waktu | Diikuti. Bisa dipilih sendiri untuk Rimakata saja, [menurut wilayah](#timer-tidur-layar-dan-baterai) |
 | Favorit dan playlist | Favorit masuk ke **Disukai**, playlist muncul bertanda **Disc** |
 
 Rimakata hanya membaca setelan itu dan tidak pernah mengubahnya. Sebagian besar hasil bacaannya terlihat di **Pengaturan → Disc & bantuan → Setelan dari Disc**. Ubah setelan di Settings milik Disc, lalu buka lagi Rimakata. Satu pengecualian: headphone baru yang dipasangkan lewat Rimakata bisa ikut tersimpan di Disc.
@@ -158,30 +144,17 @@ Judul, artis, dan durasi (selisih kurang dari 3 detik) harus cocok. Kalau meragu
 ### Terjemahan lirik
 Terjemahannya tampil kecil di bawah tiap baris, dan bisa datang dari dua tempat:
 - **File liriknya sendiri.** Banyak file `.lrc` memuat dua bahasa: tiap baris ditulis dua kali dengan waktu yang sama, aslinya dulu, lalu terjemahannya. Ini tidak butuh internet.
-- **Internet, untuk lagu yang kamu pilih.** Liriknya diterjemahkan [MyMemory](https://mymemory.translated.net) ke bahasa menu Rimakata.
+- **Internet, kalau kamu mengizinkannya.** Di layar lirik, ketuk **••• → Terjemahan lirik**, baca apa yang akan terjadi, lalu pilih **Pakai**. Liriknya diterjemahkan [MyMemory](https://mymemory.translated.net) ke bahasa menu Rimakata.
 
-Tombol terjemahan di kiri bawah layar lirik menunjukkan keadaannya:
-
-| Tombolnya | Artinya | Kalau diketuk |
-|---|---|---|
-| Di dalam lingkaran | Terjemahannya tampil | Disembunyikan, untuk semua lagu |
-| Putih | Sudah ada, tetapi disembunyikan | Ditampilkan, tanpa Wi-Fi |
-| Dengan panah kecil | Belum ada | Diunduh |
-| Lingkaran yang berputar | Sedang diunduh | Dihentikan; yang sudah datang disimpan |
-| Pudar | Sekarang tidak bisa | Sebabnya disebut, misalnya jatahnya habis dan kapan ada lagi |
-
-- **Tidak perlu ditunggu.** Unduhannya jalan terus walau kamu pindah halaman, mengganti lagu, atau layarnya mati. Beberapa lagu boleh diantre.
-- **Tanpa ketukanmu tidak ada yang dikirim.** Pertama kali, tombol itu membuka halaman yang menjelaskan apa yang akan terjadi. Pilih **Pakai** untuk melanjutkan.
-
-![Terjemahan yang belum ada, yang sedang diunduh, dan hasilnya di bawah tiap baris](docs/gambar/terjemah-online.png)
+![Izin terjemahan online, hasilnya di bawah tiap baris, dan sisa jatahnya di Pengaturan](docs/gambar/terjemah-online.png)
 
 Terjemahan lewat internet **terbatas**:
-- **Sekitar 7 lagu sehari.** MyMemory memberi 5.000 huruf sehari tanpa akun. Sisanya terlihat di **Pengaturan → Lirik & internet → Terjemahan online**. Kalau habis, liriknya tetap tampil seperti biasa, tidak ada yang dicari lagi, dan mengetuk tombolnya menyebutkan kapan ada lagi (biasanya pukul 07.00 WIB).
-- **Jatahnya dihemat.** Lagu yang sudah diterjemahkan disimpan di Disc, jadi berikutnya tampil tanpa Wi-Fi dan tanpa memakai jatah. Lagu yang dikenali sudah berbahasa sama dengan menu tidak dikirim.
+- **Sekitar 7 lagu sehari.** MyMemory memberi 5.000 huruf sehari tanpa akun. Sisanya terlihat di **Pengaturan → Lirik & internet → Terjemahan online**. Kalau habis, liriknya tetap tampil seperti biasa, dan jatah baru datang paling lama 24 jam kemudian.
+- **Jatahnya dihemat.** Lagu yang sudah diterjemahkan disimpan di Disc, jadi berikutnya tampil tanpa Wi-Fi dan tanpa memakai jatah. Lagu yang dikenali sudah berbahasa sama dengan menu tidak dikirim, begitu juga lagu yang cuma kamu lewati.
 - **Hasil mesin.** Lirik penuh kiasan, jadi artinya bisa keliru.
 - **Liriknya dikirim ke MyMemory dan disimpan di sana.** Karena itu pilihan ini mati sejak awal; lihat [privasi](docs/privasi.md#terjemahan-online).
 
-Pilihan yang sama juga ada di **Pengaturan → Tampilan → Terjemahan lirik**.
+Mau menyembunyikan semua terjemahan? Matikan di menu yang sama, atau di **Pengaturan → Tampilan**.
 
 ![Terjemahan dari file lirik, baris yang panjang, dan terjemahan yang dimatikan](docs/gambar/terjemahan.png)
 
@@ -202,15 +175,15 @@ Buka album, artis, folder, playlist, atau **Lagu**, ketuk `•••` di atas da
 
 ### Sumber cadangan
 Banyak lagu yang tidak ditemukan? Nyalakan **Pengaturan → Lirik & internet → Sumber cadangan**. Lagu yang lirik sinkronnya tidak didapat dari LRCLIB lalu dicari lewat [LRCMux](https://github.com/f1nniboy/lrcmux), yang mencarinya di Deezer, KuGou, YouTube Music, Genius, dan NetEase. Pilihan ini mati sejak awal, karena:
-- **Waktunya bisa meleset.** LRCMux memberi tahu judul dan durasi lagu yang dikenalinya, bukan milik lirik yang ditemukannya. Geser lewat **•••** → **Atur waktu lirik** kalau perlu.
+- **Waktunya bisa meleset.** LRCMux memberi tahu judul dan durasi lagu yang dikenalinya, bukan milik lirik yang ditemukannya. Geser dengan ikon pengatur kalau perlu.
 - **Datanya pergi ke pihak lain**, yang tidak menyebutkan siapa pengelolanya. Yang dikirim sama dengan yang dikirim ke LRCLIB, lihat [halaman privasi](docs/privasi.md#sumber-cadangan).
 
 Genius dan YouTube tidak dihubungi langsung. API resmi Genius tidak memberi teks lirik, dan API resmi YouTube hanya mengizinkan [mengunduh teks dari video yang boleh kamu sunting](https://developers.google.com/youtube/v3/docs/captions/download). Perbandingan semua sumber yang diperiksa ada di [catatan pengembangan](docs/catatan-pengembangan.md#sumber-lirik-lain).
 
-Lirik terlalu cepat atau lambat? Ketuk **•••** di layar lirik, lalu **Atur waktu lirik**, lalu − atau +. Hanya liriknya yang bergeser, musik tetap berjalan, dan pilihannya diingat untuk lagu itu. Lewat Bluetooth, liriknya bisa mendahului suara di semua lagu: ketuk tulisan **Untuk lagu ini** di atas sampai menjadi **Untuk headphone ini**, lalu geser per 0,1 detik. Cukup sekali untuk tiap headphone. Mengetuk sebuah baris memindahkan lagu ke baris itu.
+Lirik terlalu cepat atau lambat? Ketuk ikon pengatur di kiri bawah layar lirik, lalu − atau +. Hanya liriknya yang bergeser, musik tetap berjalan, dan pilihannya diingat untuk lagu itu. Lewat Bluetooth, liriknya bisa mendahului suara di semua lagu: ketuk tulisan **Untuk lagu ini** di atas sampai menjadi **Untuk headphone ini**, lalu geser per 0,1 detik. Cukup sekali untuk tiap headphone. Mengetuk sebuah baris memindahkan lagu ke baris itu.
 
 ### Wi-Fi
-Jaringan yang sudah tersimpan di Disc dipakai langsung. Yang terakhir berhasil dicoba lebih dulu, di saluran tempat ia ditemukan, supaya menyambungnya lebih singkat. Jaringan lain bisa ditambahkan di Rimakata. Bila lebih mudah mengetik di PC, buat `apps/rimakata/wifi.txt`: baris pertama nama Wi-Fi, baris kedua sandinya. File itu dihapus begitu Rimakata dibuka, juga kalau isinya tidak bisa dipakai.
+Jaringan yang sudah tersimpan di Disc dipakai langsung. Jaringan lain bisa ditambahkan di Rimakata. Bila lebih mudah mengetik di PC, buat `apps/rimakata/wifi.txt`: baris pertama nama Wi-Fi, baris kedua sandinya. File itu dihapus begitu Rimakata dibuka, juga kalau isinya tidak bisa dipakai.
 
 Wi-Fi hanya menyala saat mencari atau mengunduh lirik, memilih jaringan, atau mengecek pembaruan, termasuk untuk **Kabar versi baru** kalau kamu menyalakannya. Untuk lirik, yang dikirim hanya judul, artis, album, dan durasi lagu yang diputar dan sampai 5 lagu berikutnya di antrean, atau semua lagu yang kamu minta lewat **Unduh lirik**, serta nama dan versi aplikasi. Mau tanpa internet sama sekali? Matikan **Pengaturan → Lirik & internet → Lirik online**, dan jangan mengetuk **Cek pembaruan**. Jaringan khusus WPA3 dan Wi-Fi kantor yang meminta nama pengguna belum didukung.
 
@@ -218,7 +191,7 @@ Wi-Fi hanya menyala saat mencari atau mengunduh lirik, memilih jaringan, atau me
 Rimakata tidak punya akun, iklan, atau pelacakan. Sandi Wi-Fi dibaca dari Disc hanya untuk menyambung, tidak pernah dikirim, dan salinan sementaranya hanya ada di RAM. Di **Pengaturan → Lirik & internet** kamu memilih sendiri: **Lirik online** dan **Pakai Wi-Fi Disc** bisa ditolak, dan **Sumber cadangan** baru dipakai kalau kamu menyalakannya. GitHub hanya dihubungi saat kamu mengecek pembaruan, atau sekali sehari kalau kamu menyalakan **Kabar versi baru**. Daftar lengkap yang dibaca, disimpan, dan dikirim, beserta cara memeriksanya sendiri, ada di [docs/privasi.md](docs/privasi.md).
 
 ## Info lagu dan Bagikan
-**••• → Info lagu** menampilkan yang biasa dicari audiophile: format dan resolusi (misalnya FLAC 24/96), bitrate, sample rate, bit depth, kanal, rasio kompresi, durasi, dan ukuran file. Untuk lagu yang sedang diputar ada juga sample rate yang dikirim ke DAC, dan apa saja yang mengubah suaranya (equalizer, crossfeed, ReplayGain, balance, volume USB, penggandaan sample rate, penyesuaian sample rate untuk Bluetooth, atau konversi dari DSD). Angkanya dibaca dari file lagu.
+**••• → Info lagu** menampilkan yang biasa dicari audiophile: format dan resolusi (misalnya FLAC 24/96), bitrate, sample rate, bit depth, kanal, rasio kompresi, durasi, dan ukuran file. Untuk lagu yang sedang diputar ada juga sample rate yang dikirim ke DAC, dan apa saja yang mengubah suaranya (equalizer, crossfeed, ReplayGain, balance, volume USB, penggandaan sample rate, atau konversi dari DSD). Angkanya dibaca dari file lagu.
 
 **••• → Bagikan** membuka layar bersih untuk difoto. Kartu lagu yang sedang diputar ikut berganti saat lagu berikutnya mulai; jeda dulu kalau ingin memotretnya dengan tenang. Geser ke samping untuk berpindah di antara tiga kartu:
 - **Album:** sampul besar, judul, artis, album, dan resolusi lagu.
@@ -292,8 +265,7 @@ File `.dsf` dan `.dff` dari DSD64 sampai DSD512 bisa diputar. Rimakata mengubahn
 - **File `.dff` yang dimampatkan dengan DST** belum bisa diputar. Ubah dulu di komputer menjadi `.dsf`.
 
 ## Musik yang tidak terputus
-- **Tanpa jeda antar lagu:** lagu berikutnya disiapkan sebelum lagu ini habis, jadi album live dan konser tersambung utuh. Lewat colokan dan USB ini berlaku untuk lagu dengan sample rate yang sama. Kalau berbeda, DAC harus diatur ulang dan ada jeda singkat.
-- **Lewat Bluetooth tanpa jeda juga bila sample rate-nya berbeda.** Headphone Bluetooth hanya menerima satu sample rate, jadi Rimakata menyesuaikan lagunya dan sambungannya tidak pernah dimulai ulang. Info lagu menyebutkannya, misalnya 44,1 → 48 kHz. Suara lewat colokan dan USB tidak disesuaikan.
+- **Tanpa jeda antar lagu:** lagu berikutnya disiapkan sebelum lagu ini habis, jadi album live dan konser tersambung utuh. Ini berlaku untuk lagu dengan sample rate yang sama. Kalau berbeda, DAC harus diatur ulang dan ada jeda singkat.
 - **Lanjut otomatis:** setelah lagu terakhir, musik berlanjut dengan lagu dari artis atau genre yang sama di kartumu, atau lagu lain kalau keduanya tidak ada. Matikan di **Pengaturan → Suara → Lanjut otomatis** kalau ingin musik berhenti di akhir daftar.
 
 ## Timer tidur, layar, dan baterai
@@ -301,14 +273,11 @@ File `.dsf` dan `.dff` dari DSD64 sampai DSD512 bisa diputar. Rimakata mengubahn
 - **Mati otomatis:** kalau **Auto Power-off** di Settings milik Disc aktif, waktunya juga berlaku di Rimakata: Disc mati setelah selama itu tidak ada lagu yang berjalan dan tidak ada tombol atau sentuhan. Lagu dan posisinya tersimpan. Selama pengisi daya terpasang, Disc tetap menyala dengan layar mati.
 - **Lama layar menyala:** **Pengaturan → Layar & kunci**. Layar mati setelah 15 detik sampai 5 menit tanpa sentuhan (awalnya 30 detik). Untuk lirik yang sedang berjalan ada pilihan sendiri, dari 30 detik sampai tidak mati sama sekali (awalnya 5 menit).
 - **Layar kunci:** di halaman yang sama ada lama tampilnya (5 sampai 60 detik), dan apakah layar langsung terkunci begitu mati atau baru setelah 5 sampai 60 detik.
-- **Wajah layar kunci:** **Pengaturan → Layar & kunci → Wajah layar kunci**, lalu geser ke samping. **Angka** menampilkan jam besar, **Jarum** jam jarum, **Sampul** gambar albumnya selayar penuh, dan **Piringan** piringan hitam dengan sampul yang berputar selama musik berjalan. Supaya hemat baterai, putarannya berhenti begitu layar meredup, musik dijeda, atau layar mati.
-- **Jam meja:** di halaman yang sama, awalnya mati. Selama pengisi daya terpasang, layar kunci hanya meredup dan tetap menampilkan jam, tidak mati. Untuk di samping tempat tidur, pakai bersama mode malam.
 - **Jam dan tanggal di layar kunci** memakai format 24 jam, misalnya 21:45, dengan hari dan tanggal di bawahnya. Keduanya baru tampil setelah Wi-Fi dipakai sekali sejak Disc dinyalakan, untuk mencari lirik atau mengecek pembaruan. Jam Disc sendiri bisa kembali ke tahun 2020 begitu dinyalakan, jadi Rimakata membaca jam dari jawaban server. Tidak ada yang dihubungi hanya untuk jam, dan jam Disc tidak diubah. Selama jamnya belum diketahui, sampulnya yang tampil besar.
-- **Zona waktu:** mengikuti Disc. Jamnya meleset, atau sedang bepergian? Pilih sendiri di **Pengaturan → Layar & kunci → Zona waktu**: wilayahnya dulu, lalu tempatnya. Di tiap baris tertulis jam berapa di sana sekarang, misalnya **WITA, GMT+8** untuk Bali, Nusa Tenggara, dan Sulawesi. Jam musim panas berganti sendiri. Pilihan ini hanya untuk Rimakata. [Zona di Indonesia](docs/panduan-pasang.md#zona-waktu) ada di panduan.
 - **Latar lirik:** warna album, sampul yang diburamkan, hitam, atau salah satu dari delapan warna gelap. Buka dari **Pengaturan → Tampilan**, atau lewat `•••` di layar lirik.
 - **Ukuran lirik:** Normal, Besar, atau Paling besar, di tempat yang sama dengan latarnya. Baris yang terlalu panjang untuk ukuran itu dikecilkan sendiri, supaya tetap terbaca sekaligus.
 - **Huruf menu:** **Pengaturan → Tampilan → Huruf menu**, Normal atau Besar. Yang membesar semua daftar, menu, dan setelan. Layar putar tetap, dan lirik punya ukurannya sendiri.
-- **Mode malam:** **Pengaturan → Tampilan → Mode malam** meredupkan layar supaya tidak menyilaukan di kamar yang gelap. Pilih **Menurut jam** (awalnya 21:00 sampai 06:00) atau **Selalu**. Saat pertama kali dinyalakan, layarnya langsung meredup di halaman **Kecerahan malam**, jadi kamu bisa memilih yang masih enak dibaca. **Menurut jam** baru bekerja setelah [jamnya diketahui](#timer-tidur-layar-dan-baterai). Kecerahan di Settings milik Disc tidak diubah, dan mode malam tidak pernah membuat layarnya lebih terang daripada siangnya.
+- **Mode malam:** **Pengaturan → Tampilan → Mode malam** meredupkan layar supaya tidak menyilaukan di kamar yang gelap. Pilih **Menurut jam** (awalnya 21:00 sampai 06:00) atau **Selalu**. Saat pertama kali dinyalakan, layarnya langsung meredup di halaman **Kecerahan malam**, jadi kamu bisa memilih yang masih enak dibaca. **Menurut jam** baru bekerja setelah [jamnya diketahui](#timer-tidur-layar-dan-baterai). Kecerahan di Settings milik Disc tidak diubah, dan layarnya tidak pernah menjadi lebih terang daripada itu.
 - **Warna menu:** **Pengaturan → Tampilan → Warna menu**, delapan pilihan. Layar putar tetap mengikuti warna sampul.
 - **Baterai:** persennya tampil di puncak beranda dan layar putar, dengan peringatan di 20% dan 10%.
 - **Pemakaian baterai:** **Pengaturan → Disc & bantuan → Baterai** juga menulis berapa persen yang dipakai tiap jam selama musik berjalan dan layarnya mati, dan berapa jam baterai penuh akan bertahan. Colokan, Bluetooth, dan USB dihitung sendiri-sendiri, dan angkanya muncul setelah sepuluh menit. Dengan itu kamu bisa membandingkannya dengan player bawaan.
@@ -366,14 +335,7 @@ Pada pemakaian pertama, mulai dengan volume rendah dan periksa:
 - [x] tombol di headphone Bluetooth memutar, menjeda, dan memilih lagu berikutnya (1.12.0)
 - [x] jeda pendek lewat Bluetooth tidak lagi diikuti senyap 2 detik (1.4.0)
 - [ ] tombol di headphone juga bekerja saat layar mati, dan untuk lagu sebelumnya (1.12.0)
-- [ ] panel cepat mudah ditarik dari tepi atas, dan tidak turun sendiri saat kamu bermaksud kembali atau menggulir (1.12.5)
-- [ ] kecerahan di panel cepat langsung terlihat, dan kecerahan Disc kembali setelah Rimakata ditutup (1.12.5)
-- [ ] label di wajah **Piringan** berputar mulus, dan musiknya tidak terganggu (1.12.5)
-- [ ] **Jam meja** tetap menyala redup semalaman di pengisi daya, juga setelah baterainya penuh (1.12.5)
-- [ ] jam di layar kunci benar untuk zona waktu yang dipilih (1.12.5)
-- [ ] Wi-Fi menyambung lebih cepat daripada sebelumnya, 6 sampai 20 detik, mulai dari yang kedua kalinya (1.12.5)
-- [ ] terjemahan yang diunduh muncul walau lagunya sempat diganti atau layarnya mati, dan membuka lagu itu lagi langsung menampilkannya tanpa Wi-Fi (1.12.4)
-- [ ] album yang mencampur 44,1 dan 48 kHz diputar lewat Bluetooth tanpa jeda (1.12.4)
+- [ ] terjemahan online muncul beberapa detik setelah lirik lagunya dibuka, dan sisa jatahnya terlihat di Pengaturan (1.12.2)
 - [ ] berpindah ke headphone lain di tengah lagu: lagunya menunggu, lalu lanjut di sana (1.12.1)
 - [ ] lirik dua bahasa tampil dengan terjemahan di bawah barisnya (1.12.1)
 - [ ] ketukan ganda di baris Bluetooth hanya mematikan atau menyalakan sekali (1.12.1)
@@ -435,6 +397,23 @@ bash tools/periksa.sh mips     # periksa biner, dan jalankan kode inti serta pem
 ```
 
 `bash tools/periksa.sh` tanpa apa-apa menyebut pemeriksaan lainnya. Paketnya selalu sama untuk kode yang sama; bandingkan dengan [dist/SHA256SUMS](dist/SHA256SUMS). `make package` juga memperbarui `dist/terbaru`, daftar isi rilis yang dibaca **Cek pembaruan**. Menandatanganinya butuh kunci pribadi, yang tidak ada di repositori ini; tanpa kunci itu daftarnya dibiarkan, dan paketnya tetap bisa dipasang dari kartu. Yang ingin ikut mengubah mulai dari [docs/fitur.md](docs/fitur.md): file dan uji tiap fitur. Rancangannya ada di [docs/rancangan.md](docs/rancangan.md), dan perjalanan pengerjaannya di [docs/catatan-pengembangan.md](docs/catatan-pengembangan.md).
+
+## Tambahan di fork ini
+
+Di atas 1.12.2, fork ini menambah:
+
+- **Bintang lagu** (1–5) di menu lagu, dan dua daftar yang terisi sendiri di halaman Playlist: **Berbintang** (≥4 bintang) dan **Lama tak diputar** (30 hari). Bintang tampil di kanan baris lagu.
+- **`dimainkan.csv`** di folder data: satu baris untuk tiap lagu yang terhitung, dengan waktunya, untuk diolah di komputer. Isinya tidak pernah dibaca balik oleh Rimakata.
+- **Rangkuman setahun** di puncak halaman bulanan, bila ada lebih dari satu bulan di tahun itu.
+- **Kurva equalizer dari kartu**: taruh `ParametricEQ.txt` atau `GraphicEQ.txt` dari AutoEQ di folder `eq/` pada kartu; kurvanya muncul di halaman Equalizer dengan tanda **Dari kartu**.
+- **ReplayGain** mengikuti setelan Disc sekali saat pertama dipakai (`SYS_REPLAY_GAIN`: mati, lagu, atau album — mode album hanya memakai gain lagu, karena firmware tidak memberi gain album), bisa dimatikan sendiri, dan ada **tingkat suara** −12…+12 dB untuk semua lagu (Pengaturan → Suara).
+- **Lirik per kata** (karaoke) bila filenya memuat `<mm:ss.xx>`: kata yang sudah dinyanyikan putih, yang belum abu-abu. Hanya untuk baris yang muat satu baris.
+- **Offset lirik bisa ditulis balik** ke `.lrc` di samping lagu, dari menu `•••` di layar lirik.
+- **`.m3u` dari kartu** bisa dijadikan playlist sendiri (Disc & bantuan → Impor .m3u), dan playlist sendiri bisa diekspor sebagai `.m3u` ke folder musik.
+- **Cadangan**: satu file `rimakata-cadangan.rkb` di folder musik berisi setelan, hitungan putar, bulan, bintang, offset, dan antrean; bisa dipulihkan dari halaman yang sama.
+- **ListenBrainz**: taruh token di `apps/rimakata/listenbrainz.txt` (baris pertama); lagu yang terdengar dikirim saat Wi-Fi memang menyala untuk keperluan lain.
+- **Kodek Bluetooth** (SBC, AAC, …) tampil di baris headphone yang tersambung, bila BlueZ atau BlueALSA menyebutkannya.
+- **Kanal pembaruan** mengikuti `FORK` di Makefile. Bawaan `devarify/rimakata`; `make FORK=akun/repo` mencari rilis di sana. Hanya rilis yang ditandatangani dengan kunci yang pasangan publiknya ada di `assets/pembaruan.pub` yang mau dipasang.
 
 ## Lisensi
 Kode Rimakata berlisensi [MIT](LICENSE). Karya pihak lain yang dipakai tetap mengikuti lisensinya masing-masing, lihat [LISENSI.txt](LISENSI.txt). `libdisc_hw.so.1` disertakan sesuai petunjuk [SDK Snowsky Disc](https://github.com/GoldMinerFangFish/snowsky_disc_third_party_application) untuk aplikasi yang dibagikan; SDK itu sendiri belum mencantumkan lisensi. Rimakata bukan produk resmi FiiO.

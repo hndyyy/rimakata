@@ -141,21 +141,6 @@ static void test_scene(void)
     printf("  sampul buram: beda titik bersebelahan paling besar %d, kontras paling rendah %.1f\n", worst, least);
 }
 
-/* The whole picture on the locked screen: it is seen, and where words stand on it those can be read, whatever it looks like. */
-static void test_face(void)
-{
-    static uint32_t full[COVER_FULL * COVER_FULL]; double least = 99; static const uint32_t inks[] = {0xFFFFFF, 0xFFFF00, 0x00FFFF, 0xFF0000, 0x808080, 0x000000}, grounds[] = {0x0A2424, 0x240A0A, 0x171717};
-    for (size_t g = 0; g < ARRAY_LEN(inks); ++g) for (size_t k = 0; k < ARRAY_LEN(grounds); ++k) {
-        cover c = {.full = full, .colors = {.ground = grounds[k]}}; for (int i = 0; i < COVER_FULL * COVER_FULL; ++i) full[i] = 0xFF000000 | inks[g];
-        uint32_t *out = cover_face(77, &c); CHECK(out != NULL); if (!out) return;
-        for (int y = 0; y < COVER_FULL; ++y) { double q = contrast(0xFFFFFF, out[y * COVER_FULL + 180] & 0xFFFFFF); if ((y >= 14 && y < 36) || y >= 190) { CHECK(q >= 4.5, "%06X di baris %d: kontras %.1f", inks[g], y, q); least = q < least ? q : least; } CHECK(out[y * COVER_FULL] >> 24 == 255); }
-        for (int y = 1; y < COVER_FULL; ++y) for (int b = 0; b < 24; b += 8) CHECK(abs((int)(out[y * COVER_FULL] >> b & 255) - (int)(out[(y - 1) * COVER_FULL] >> b & 255)) <= 6, "%06X: loncat di baris %d", inks[g], y);
-        if (!g) CHECK((out[100 * COVER_FULL + 180] & 255) > 225 && (out[125 * COVER_FULL + 180] & 255) > 150, "%06X %06X", out[100 * COVER_FULL + 180], out[125 * COVER_FULL + 180]);
-        free(out);
-    }
-    printf("  sampul penuh: kontras paling rendah %.1f\n", least);
-}
-
 /* A small file that says it is a small picture, and unpacks to fifty megabytes. */
 static void test_swollen(void)
 {
@@ -261,7 +246,7 @@ static void test_visits(void)
 int main(int argc, char **argv)
 {
     if (argc < 3 || !mkdtemp(root)) return 2;
-    if (!strcmp(argv[2], "baca")) { test_right(argv[1]); test_memory(argv[1]); test_swollen(); test_place(argv[1]); test_scene(); test_face(); }
+    if (!strcmp(argv[2], "baca")) { test_right(argv[1]); test_memory(argv[1]); test_swollen(); test_place(argv[1]); test_scene(); }
     else if (!strcmp(argv[2], "rusak")) test_broken(argv[1]);
     else { test_guard(); test_visits(); }
     char cmd[100]; snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root); if (system(cmd)) return 2;

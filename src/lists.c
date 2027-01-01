@@ -409,6 +409,53 @@ int lists_rename(int i, const char *wish)
     return ok ? lists_find(name) : LISTS_FAILED;
 }
 
+int lists_import(const library *lib)
+{
+    int made = 0;
+    int before = list_count; /* the ones made now come after; they aren't looked at again */
+    for (int i = 0; lib && i < before; ++i) {
+        if (lists_ours(i) || lists_from_disc(i))
+            continue;
+        if (lists_find(lists_name(i)) >= 0) /* one of ours already carries that name: it was imported before */
+            continue;
+        int count = 0, *tracks = lists_tracks(i, lib, &count);
+        if (!tracks || !count) {
+            free(tracks);
+            continue;
+        }
+        int mine = lists_create(lists_name(i));
+        bool okay = mine >= 0;
+        for (int k = 0; okay && k < count; ++k)
+            okay = lists_add(mine, lib->tracks[tracks[k]].path);
+        free(tracks);
+        if (okay)
+            ++made;
+    }
+    return made;
+}
+
+/* What a computer reads: one path a line, in the order of the list, and no names to look up. */
+bool lists_export(int i, const char *to)
+{
+    if (!lists_ours(i) || !to || !*to)
+        return false;
+    size_t length = 0;
+    char *data = read_file(lists[i].path, 4 << 20, &length);
+    if (!data)
+        return false;
+    size_t used = 0;
+    for (size_t k = 0; k < length; ++k)
+        if (data[k] != '\r') /* .m3u8 with Windows line ends is fine for both */
+            data[used++] = data[k];
+    char fresh[1200];
+    snprintf(fresh, sizeof(fresh), "%s" FRESH, to);
+    bool okay = write_on_card(fresh, data, used) && replace_on_card(fresh, to);
+    if (!okay)
+        unlink(fresh);
+    free(data);
+    return okay;
+}
+
 bool lists_add(int i, const char *song)
 {
     if (!lists_ours(i))

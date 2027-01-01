@@ -66,7 +66,7 @@ int disc_hw_audio_set_power(disc_hw_audio *a, int p) { RULE(!the_pcm); if (p && 
 
 int disc_hw_backlight_get(unsigned int *p) { *p = (unsigned int)hw.screen; return 0; }
 /* At one percent nobody can make out what is on it. */
-static int light(unsigned int p) { if (hw.steps && p) { unsigned int n = (unsigned int)hw.steps, at = (p * n + 50) / 100; p = ((at ? at : 1) * 100 + n / 2) / n; } bool up = hw.screen <= 1 && p > 1; hw.screen = (int)p; hw.screen_changes++; if (up && hw.on_light) hw.on_light(); return 0; }
+static int light(unsigned int p) { bool up = hw.screen <= 1 && p > 1; hw.screen = (int)p; hw.screen_changes++; if (up && hw.on_light) hw.on_light(); return 0; }
 int disc_hw_backlight_set(unsigned int p) { RULE(hw.screen > 0); return light(p); }
 int disc_hw_screen_set(unsigned int p) { return light(p); }
 int disc_hw_touch_set_awake(int a) { if (hw.touch_fails > 0) { --hw.touch_fails; return -EIO; } hw.touch = a; return 0; }
@@ -156,7 +156,7 @@ static void advance(struct pcm *p)
 {
     if (!p->running) return;
     double rate = p->c.rate * (hw.speed ? hw.speed : 1);
-    long long due = (long long)((clock_s() - p->since) * rate); if (hw.coarse) due -= due % hw.coarse;
+    long long due = (long long)((clock_s() - p->since) * rate);
     if (due > p->written - p->played) { due = p->written - p->played; if (p->written) { p->running = 0; hw.underruns++; } }
     if (due > 0) { p->played += due; p->since += (double)due / rate; if (!p->dead) hw.frames += due; else hw.silent += due; }
 }

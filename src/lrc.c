@@ -1,9 +1,11 @@
 #include "lrc.h"
 
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 
 #include "util.h"
 
@@ -172,6 +174,24 @@ static int32_t sooner(int32_t at_ms, long offset)
     return at < 0 ? 0 : (int32_t)at;
 }
 
+#define MOST_WORDS 40000 /* a whole song's words, and a page or two more; each mark is a few bytes */
+
+/* Room for the marks of the words of one line, and of all the others too. */
+static bool pool_room(lrc_word **pool, int *cap, int need)
+{
+    if (need <= *cap)
+        return true;
+    int more = *cap ? *cap * 2 : 64;
+    while (more < need)
+        more *= 2;
+    lrc_word *bigger = realloc(*pool, sizeof(**pool) * (size_t)more);
+    if (!bigger)
+        return false;
+    *pool = bigger;
+    *cap = more;
+    return true;
+}
+
 lrc *lrc_parse(const char *data, size_t length)
 {
     char *text = to_text(data, length);
@@ -184,6 +204,8 @@ lrc *lrc_parse(const char *data, size_t length)
     }
     char *memory = out->memory;
     lrc_line *lines = out->lines;
+    lrc_word *pool = NULL;
+    int pool_count = 0, pool_cap = 0;
     size_t used = 0, letters = 0;
     int count = 0;
     long offset = 0;
@@ -207,26 +229,54 @@ lrc *lrc_parse(const char *data, size_t length)
                 ;
         }
         if (count > first) {
-            /* Drop per-word stamps: <mm:ss.xx>. */
+            /* Per-word stamps, <mm:ss.xx>, are taken out of the words but kept: that is what a karaoke line is followed by. */
             char words[MAX_TEXT];
             size_t n = 0;
+            int32_t stamp = -1; /* the stamp that waits for the word it belongs to */
+            int32_t mark_time[MAX_TEXT];
+            int mark_at[MAX_TEXT];
+            int marked = 0;
             while (*p && n + 1 < sizeof(words)) {
-                if (*p == '<' && (after = read_stamp(p, '<', '>', &at)))
+                if (*p == '<' && (after = read_stamp(p, '<', '>', &at))) {
+                    stamp = at; /* two in a row: the last one is where the word begins */
                     p = after;
-                else
-                    words[n++] = *p++;
+                    continue;
+                }
+                if (stamp >= 0) {
+                    if (marked < (int)ARRAY_LEN(mark_time)) {
+                        mark_time[marked] = stamp;
+                        mark_at[marked] = (int)n;
+                        ++marked;
+                    }
+                    stamp = -1;
+                }
+                words[n++] = *p++;
             }
             words[n] = '\0';
             char *copy = memory + used;
             text_clean(copy, size + 2 - used, words);
-            letters += strlen(copy);
-            used += strlen(copy) + 1;
-            for (int i = first; i < count; ++i)
+            size_t clean = strlen(copy);
+            letters += clean;
+            bool same_bytes = clean == n;
+            for (int i = first; i < count; ++i) {
                 lines[i].text = copy;
+                lines[i].first_word = 0;
+                lines[i].word_count = 0;
+            }
+            /* Only when every byte stayed where it was, so each time still stands before the word it was written for. */
+            if (same_bytes && marked > 1 && pool_count + marked <= MOST_WORDS && pool_room(&pool, &pool_cap, pool_count + marked)) {
+                int before = pool_count;
+                for (int k = 0; k < marked; ++k)
+                    pool[pool_count++] = (lrc_word){.at_ms = mark_time[k], .at = mark_at[k]};
+                lines[first].first_word = before; /* on the line that was written; the others share its words */
+                lines[first].word_count = marked;
+            }
         }
         row = next;
     }
     free(text);
+    out->words = pool;
+    out->word_count = pool_count;
     if (!letters) { /* times without a single word are no lyrics */
         lrc_free(out);
         return NULL;
@@ -367,9 +417,97 @@ void lrc_free(lrc *lyrics)
     if (!lyrics)
         return;
     free(lyrics->lines);
+    free(lyrics->words);
     free(lyrics->memory);
     free(lyrics->given);
     free(lyrics);
+}
+
+/* The word of this line that is being sung at that moment: -1 before the first one, and for words without times. */
+int lrc_word_at(const lrc *lyrics, int line, int32_t position_ms)
+{
+    if (!lyrics || line < 0 || line >= lyrics->count)
+        return -1;
+    const lrc_line *l = &lyrics->lines[line];
+    int found = -1;
+    for (int k = 0; k < l->word_count; ++k) {
+        const lrc_word *w = &lyrics->words[l->first_word + k];
+        if (w->at_ms <= position_ms)
+            found = k;
+        else
+            break;
+    }
+    return found;
+}
+
+/* Where the words of this line begin, as bytes into its text. */
+int lrc_word_bytes(const lrc *lyrics, int line, int word)
+{
+    if (!lyrics || line < 0 || line >= lyrics->count)
+        return 0;
+    const lrc_line *l = &lyrics->lines[line];
+    if (word < 0 || word >= l->word_count)
+        return 0;
+    return lyrics->words[l->first_word + word].at;
+}
+
+/* Puts "[offset:]" into a lyrics file, so that other players show it the same way. False when the file can't be written, or
+ * isn't the kind that can be read back (UTF-16). */
+bool lrc_write_offset(const char *path, long ms)
+{
+    if (!path || !*path)
+        return false;
+    const unsigned char *raw;
+    char *data = read_file(path, 1 << 20, NULL);
+    if (!data)
+        return false;
+    raw = (const unsigned char *)data;
+    if ((raw[0] == 0xFF && raw[1] == 0xFE) || (raw[0] == 0xFE && raw[1] == 0xFF)) {
+        free(data);
+        return false;
+    }
+    ms = ms > 60000 ? 60000 : ms < -60000 ? -60000 : ms;
+    char *out = NULL;
+    size_t length = 0;
+    FILE *f = open_memstream(&out, &length);
+    if (!f) {
+        free(data);
+        return false;
+    }
+    bool put = false;
+    for (char *row = data; *row;) {
+        char *end = row + strcspn(row, "\r\n");
+        char kept = *end;
+        *end = '\0';
+        if (!strncasecmp(row, "[offset:", 8)) { /* the old one goes; the new one takes its place */
+            *end = kept;
+        } else {
+            /* In front of the first line that is sung, so it stands below what tells about the file. */
+            if (!put && (row[0] != '[' || !about_file(row))) {
+                fprintf(f, "[offset:%ld]\n", ms);
+                put = true;
+            }
+            fprintf(f, "%s\n", row);
+            *end = kept;
+        }
+        if (!kept)
+            break;
+        row = end + (kept == '\r' && end[1] == '\n' ? 2 : 1);
+    }
+    if (!put)
+        fprintf(f, "[offset:%ld]\n", ms);
+    free(data);
+    if (fclose(f)) {
+        free(out);
+        return false;
+    }
+    char fresh[1200];
+    snprintf(fresh, sizeof(fresh), "%s" FRESH, path);
+    bool okay = write_on_card(fresh, out, length) && replace_on_card(fresh, path);
+    if (!okay)
+        unlink(fresh);
+    free(out);
+    return okay;
 }
 
 int lrc_index(const lrc *lyrics, int32_t position_ms)

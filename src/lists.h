@@ -39,6 +39,12 @@ bool lists_remove(int i, const library *lib, int place);
 bool lists_move(int i, const library *lib, int from, int to);
 bool lists_put(int i, const library *lib, int place, const char *song);
 bool lists_delete(int i);
+/* Lists that came with the card or from the Disc are only read. Importing makes one of our own with the songs they name that are
+ * on the card, under the same name. How many were made; one that is already there is left alone. The page has to be made anew
+ * afterwards, see lists_refresh. */
+int lists_import(const library *lib);
+/* A copy of one of ours, as a plain .m3u where a computer can read it, for the way back to a card with other software. */
+bool lists_export(int i, const char *to);
 
 bool likes_has(const char *song);
 /* Returns the new state, or the old one when the card can't be written. */

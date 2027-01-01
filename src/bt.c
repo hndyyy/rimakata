@@ -83,6 +83,24 @@ static int run(const char *command, const char *argument, char *out, size_t size
     return run_script(script, command, argument, out, size, limit_ms, &interrupt);
 }
 
+bool bt_codec(const char *address, char *out, size_t size)
+{
+    if (!address || !bt_is_address(address) || !out || size < 2)
+        return false;
+    char said[200] = "";
+    if (run("codec", address, said, sizeof(said), 2500) < 0)
+        return false;
+    char *start = said;
+    while (*start == ' ' || *start == '\n' || *start == '\r')
+        ++start;
+    size_t n = strcspn(start, "\r\n");
+    if (!n || n >= size)
+        return false;
+    memcpy(out, start, n);
+    out[n] = '\0';
+    return true;
+}
+
 /* Cleaning up is never cut short. */
 static void turn_off(void)
 {

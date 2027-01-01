@@ -3,16 +3,16 @@
 # mips-layar.sh <folder of the tools> [parts without "layar-"...], "remote" is tests/test_remote.c; started by tools/periksa.sh mips-layar, which builds the Disc's objects first
 cd "$(dirname "$0")/.."; D=$1; shift; SDK=$D/sdk; T=$SDK/third_party; O=$D/build/make/disc; M=$D/build/mips-ui; mkdir -p "$M/log"; rm -f "$M/sim" "$M/test_remote" "$M"/log/*
 # The slow ones and those that measure time don't fit into an emulator.
-[ $# -gt 0 ] || set -- shots play resume browse lyrics net disc tidur mati nirkabel nirkabel2 pindah pindah2 pindah3 pindah4 terjemah terjemah2 terjemah6 terjemah13 terjemah15 volume eq dsd folder panjang jam2 simpan urut urut4 unduh redup panel panel2 wajah wajah3 wajah5 zona zona3 besar1 besar8 dobel dobel2 ketik2 ketik3 ketik4 remote tombol tombol2 tombol3
+[ $# -gt 0 ] || set -- shots play resume browse lyrics net disc tidur mati nirkabel pindah pindah2 pindah3 pindah4 terjemah terjemah2 volume eq dsd folder panjang jam2 simpan urut urut4 unduh redup besar1 besar8 dobel dobel2 ketik2 ketik3 ketik4 remote tombol tombol2 tombol3
 CC=$SDK/toolchain/bin/mips-linux-gnu-gcc; ROOT=$SDK/toolchain/usr/mipsel-linux-gnu; Q=$D/qemu/root/usr/bin/qemu-mipsel-static
 (
     export LD_LIBRARY_PATH=$D/hostlibs/root/usr/lib/x86_64-linux-gnu
     I="-Isrc -Itests -Ithird_party -I$D/mbedtls/include -I$SDK/include -I$T/fiio_decoder/include -I$T/tinyalsa/include/tinyalsa -I$T/lvgl/include -I$T/lvgl/include/lvgl/src -I$T/freetype/include/freetype2"
     F="-O2 -g1 -std=gnu11 -w -pthread -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE -DRK_TEST -DRK_VERSION=\"$(sed -n 's/^VERSION := //p' Makefile)\" -DRK_BUILD_TIME=$(sed -n 's/^BUILD_TIME := //p' Makefile) -DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>"
     rm -f "$M"/*.o "$M"/*.so
-    for f in tests/sim tests/test_remote tests/fake_hw tests/fake_bus src/util src/update src/clock src/translate; do $CC $F $I -c $f.c -o "$M/$(basename $f).o" & done # the last four know they are tested
+    for f in tests/sim tests/test_remote tests/fake_hw tests/fake_bus src/util src/update src/clock; do $CC $F $I -c $f.c -o "$M/$(basename $f).o" & done # the last three know they are tested
     $CC $F $I -shared -fPIC tests/fake_decoder.c -o "$M/libfake.so" & $CC -O2 -D_GNU_SOURCE -shared -fPIC tests/fake_alsa.c -o "$M/libfakealsa.so" & wait
-    for p in sim test_remote; do $CC -no-pie $(ls "$O"/*.o | grep -v '/main.o\|/fbdev.o\|/util.o\|/update.o\|/clock.o\|/translate.o') "$M"/{$p,fake_hw,fake_bus,util,update,clock,translate}.o "$O/libmbed.a" "$T/lvgl/lib/liblvgl.a" "$T/freetype/lib/libfreetype.a" -pthread -lm -ldl -latomic -o "$M/$p" & done; wait
+    for p in sim test_remote; do $CC -no-pie $(ls "$O"/*.o | grep -v '/main.o\|/fbdev.o\|/util.o\|/update.o\|/clock.o') "$M"/{$p,fake_hw,fake_bus,util,update,clock}.o "$O/libmbed.a" "$T/lvgl/lib/liblvgl.a" "$T/freetype/lib/libfreetype.a" -pthread -lm -ldl -latomic -o "$M/$p" & done; wait
 ) 2>&1 | tail -20
 [ -f "$M/sim" ] && [ -f "$M/test_remote" ] || { echo "GAGAL: layarnya tidak terbangun sebagai MIPS"; exit 1; }
 # Of the emulated CPUs P5600 has the 64-bit FPU mode the Disc has, and it wants the nan2008 mark.

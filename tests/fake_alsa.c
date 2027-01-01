@@ -15,9 +15,6 @@ int fake_alsa_extra_ms;              /* what the headphones hold themselves, and
 long long fake_alsa_frames;
 int fake_alsa_peak, fake_alsa_last; /* the loudest sample since it was set to 0, and the last one of music: its number says where in the song it is */
 char fake_alsa_name[100];
-int fake_alsa_own = 48000;           /* the one sample rate the headphones take; 0: they take none as it is, and say nothing about it */
-int fake_alsa_rate;                  /* the one the stream has */
-int *fake_alsa_heard; long long fake_alsa_room; /* where the left side is written down, by its number in fake_alsa_frames */
 const char *fake_alsa_ways; /* the file with the address that is connected, as the stand-in for bt.sh keeps it; NULL: whoever is asked for */
 static enum { SETUP = 1, PREPARED, RUNNING, XRUN } state;
 static unsigned int rate, size;
@@ -55,11 +52,8 @@ int snd_pcm_open(void **pcm, const char *name, int stream, int mode)
 }
 int snd_pcm_set_params(void *pcm, int format, int access, unsigned int channels, unsigned int r, int resample, unsigned int us)
 {
-    if (pcm != &sent || !fake_alsa_open || format != 10 || access != 3 || channels != 2) abort();
-    /* RULE, from what alsa-lib (pcm_plug.c, pcm.c) and BlueALSA 4.0 (bluealsa-pcm.c) are written like: headphones have one sample rate, the one they agreed
-     * on when they were connected. Another one is only taken when it may be changed on the way. */
-    if (!resample && (int)r != fake_alsa_own) return -EINVAL;
-    rate = r; fake_alsa_rate = (int)r; size = (unsigned int)((long long)r * us / 1000000); sent = 0; state = PREPARED; return 0;
+    if (pcm != &sent || format != 10 || access != 3 || channels != 2 || !resample) abort();
+    rate = r; size = (unsigned int)((long long)r * us / 1000000); sent = 0; state = PREPARED; return 0;
 }
 int snd_pcm_get_params(void *pcm, unsigned long *buffer, unsigned long *period) { if (pcm != &sent || !fake_alsa_open) abort(); *buffer = size; *period = size / 4; return 0; }
 int snd_pcm_state(void *pcm) { if (pcm != &sent || !fake_alsa_open) abort(); left(); return state; }
@@ -78,7 +72,6 @@ long snd_pcm_writei(void *pcm, const void *data, unsigned long n)
         unsigned long part = n - done < (unsigned long)room ? n - done : (unsigned long)room;
         for (unsigned long i = done * 2; i < (done + part) * 2; ++i) if (abs(in[i] / 65536) > fake_alsa_peak) fake_alsa_peak = abs(in[i] / 65536);
         for (unsigned long i = done * 2; i < (done + part) * 2; ++i) if (in[i]) fake_alsa_last = in[i];
-        for (unsigned long i = 0; i < part; ++i) if (fake_alsa_heard && fake_alsa_frames + (long long)i < fake_alsa_room) fake_alsa_heard[fake_alsa_frames + (long long)i] = in[(done + i) * 2];
         sent += (long long)part; fake_alsa_frames += (long long)part; done += part;
         if (state == PREPARED && sent >= size) go();
     }

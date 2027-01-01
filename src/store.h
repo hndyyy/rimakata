@@ -10,8 +10,6 @@
 /* Behind the lyrics: a colour of the album, its picture out of focus, black, or a dark tone of one of the themes. */
 enum { BACK_ALBUM, BACK_PICTURE, BACK_BLACK, BACK_COLOR, BACK_COUNT = BACK_COLOR + THEME_COUNT };
 #define LYRICS_SIZES 3
-/* What the locked screen shows: the time in digits, or with hands; the whole cover; or a record with the cover as its label. */
-enum { FACE_DIGITS, FACE_HANDS, FACE_COVER, FACE_RECORD, FACE_COUNT };
 #define EARS_REST 1 /* remind of a break */
 #define EARS_USB 2  /* ask before a DAC gets loud */
 
@@ -21,7 +19,10 @@ typedef struct {
     bool playing, on_lyrics;
     int volume, far_volume, usb_volume; /* sockets, Bluetooth, USB */
     int volume_before_14;   /* of the sockets, as versions up to 1.3.0 counted it; -1: none was saved */
-    int eq;                 /* -1 as on the Disc, 0 off, or a preset */
+    int eq;                 /* -1 as on the Disc, 0 off, or a preset; 21 and up: a curve from the card, see autoeq.h */
+    bool replay_gain;       /* what the tags say about loudness is used; on at first */
+    bool replay_gain_set;   /* it was chosen here, not only followed from the Disc */
+    int preamp;             /* dB added to everything, -12 to 12 */
     int cross;              /* CROSS_OFF at first, or how strong */
     int color;              /* of the menus, 0 to THEME_COUNT - 1 */
     int ears;               /* EARS_REST and EARS_USB, both on at first */
@@ -45,10 +46,6 @@ typedef struct {
     bool menu_large;  /* larger letters in the menus */
     int album_sort, song_sort; /* a sort_by */
     int night, night_from, night_to, night_light; /* 0 off, 1 by the clock, 2 always; two hours that differ; percent, 0 when none was chosen yet */
-    int lock_face;    /* one of FACE_ */
-    bool lock_stays;  /* on a charger it gets dim, but not dark; off at first */
-    char zone[40];    /* the name of the one that was chosen; empty: the Disc's own */
-    int light, light_then; /* of this app, in percent, and what the Disc was set to when it was chosen; 0: as the Disc */
     int battery_mah;  /* as measured, or 0 */
     usage used[USAGE_WAYS]; /* what music took from it */
     bool carry_on;    /* songs like the last one follow when the queue is over; on at first */

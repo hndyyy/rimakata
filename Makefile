@@ -6,10 +6,14 @@ DEPS ?= $(HOME)/rimakata-dev
 SDK ?= $(DEPS)/sdk
 MBEDTLS ?= $(DEPS)/mbedtls
 BUILD ?= $(DEPS)/build/make
-VERSION := 1.12.5
+VERSION := 1.12.2
+# Where newer versions are published: owner/repository on GitHub. A fork says here whose it is, so that checking for an update
+# finds the fork's own releases and not those of Rimakata itself. It must be signed with the key that assets/pembaruan.pub is
+# the other half of, or the app will refuse to install it.
+FORK ?= devarify/rimakata
 # Waktu rilis, dipasang tetap supaya kode yang sama selalu menghasilkan program yang sama. Naikkan bersama VERSION:
-# date -u -d "2027-01-01 04:00" +%s
-BUILD_TIME := 1798776000
+# date -u -d "2026-12-31 09:00" +%s
+BUILD_TIME := 1798707600
 # Kunci pribadi untuk menandatangani rilis. Tidak pernah masuk ke repositori; pasangannya assets/pembaruan.pub.
 KEY ?= $(DEPS)/kunci-pembaruan.pem
 
@@ -18,12 +22,12 @@ CROSS ?= $(SDK)/toolchain/bin/mips-linux-gnu-
 # libisl yang dibutuhkan kompiler SDK, bila sistem tidak punya
 export LD_LIBRARY_PATH := $(DEPS)/hostlibs/root/usr/lib/x86_64-linux-gnu:$(LD_LIBRARY_PATH)
 
-NAMES := util guard eq bt remote lrc tags dsd decoder library store storage plays months folders zone clock rate player audio_out http roots wifi lyrics translate update news jpeg cover text power draw logo splash about roll queue search lists stock port cell usage report face ui
+NAMES := util guard eq bt remote lrc tags dsd decoder library store storage plays months folders clock player audio_out http roots wifi lyrics translate update news jpeg cover text power draw logo splash about roll queue search lists stock port cell usage report autoeq backup scrobble stars ui
 INCLUDES := -Isrc -Ithird_party -I$(MBEDTLS)/include -I$(SDK)/include -I$(T)/fiio_decoder/include \
     -I$(T)/tinyalsa/include/tinyalsa -I$(T)/lvgl/include -I$(T)/lvgl/include/lvgl/src -I$(T)/freetype/include/freetype2
 # 64 bit: tanpa ini, map di kartu tertentu terbaca kosong dan file di atas 2 GB terlewat.
 DEFINES := -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE \
-    '-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>' '-DRK_VERSION="$(VERSION)"' -DRK_BUILD_TIME=$(BUILD_TIME)
+    '-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>' '-DRK_VERSION="$(VERSION)"' -DRK_BUILD_TIME=$(BUILD_TIME) '-DRK_FORK="$(FORK)"'
 WARN := -std=gnu11 -Wall -Wextra -Werror -Wno-format-truncation -MMD -MP
 
 # ---- Disc ----
@@ -93,10 +97,9 @@ $(H)/tls/%.o: $(MBEDTLS)/library/%.c src/mbedtls_config.h Makefile | $(H)
 	gcc -O1 -w $(INCLUDES) $(DEFINES) -c $< -o $@
 $(H)/libmbed.a: $(TLS_SRC:$(MBEDTLS)/library/%.c=$(H)/tls/%.o)
 	ar rcs $@ $^
-# LVGL shifts negative numbers when it turns a picture. Every GCC does with them what it expects.
 $(H)/liblvgl.a: | $(H)
 	$(MAKE) -s -C $(T)/lvgl CC=gcc AR=ar OUT=$@ OBJ_DIR=$(H)/lv \
-	    CFLAGS="-O1 -g -w -fsanitize=$(SAN) -fno-sanitize=shift -fno-omit-frame-pointer -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE"
+	    CFLAGS="-O1 -g -w -fsanitize=$(SAN) -fno-omit-frame-pointer -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE"
 $(H)/ft/libfreetype.a: | $(H)
 	cmake -S $(T)/freetype/source -B $(H)/ft -DCMAKE_BUILD_TYPE=Release $(foreach p,PNG ZLIB HarfBuzz BZip2 BrotliDec,-DCMAKE_DISABLE_FIND_PACKAGE_$(p)=TRUE) > /dev/null
 	cmake --build $(H)/ft --target freetype > /dev/null

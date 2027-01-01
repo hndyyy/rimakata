@@ -23,9 +23,8 @@ int http_get(const http_server *server, const char *path, char **body, int *rest
  * but not pause for longer than 15 s. *count goes along with what comes in,
  * and that is a little more than the file; it may be NULL. */
 int http_fetch(const http_server *server, const char *path, size_t most, char **body, size_t *size, atomic_int *count, atomic_bool *stop);
-/* Whether the network led nowhere since this was asked the last time: there were questions, and not one of them could even be sent.
- * Those that were called off don't count. */
-bool http_unanswered(void);
+/* The same, but sending a JSON body with a header line of one's own, such as "Authorization: Token xyz". */
+int http_post(const http_server *server, const char *path, const char *json, const char *auth, char **body, int *rest, atomic_bool *stop);
 /* Adds text to out, encoded for a query string. False when it doesn't fit. */
 bool http_encode(char *out, size_t size, const char *text);
 /* WPA2 key from a password, as 64 hex digits. */

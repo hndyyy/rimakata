@@ -1,6 +1,6 @@
 /* Stand-in for /usr/lib/libfiio_decoder.so, as strict as the real one turned out to be: one song at a time, started
  * and shut down for each song, from one thread, and a "Simple" call that tells nothing. A "song" holds the text
- *   FAKE rate=48000 ms=200000 broken=1 cut=5000 channels=1 norate=1 flaky=1 start=1 pairs=1 wait=900 slow=6
+ *   FAKE rate=48000 ms=200000 broken=1 cut=5000 channels=1 norate=1 flaky=1 start=1 pairs=1 wait=900
  * one field per line, usually behind a real FLAC header (see fake_song.h).
  * Each sample holds its own frame number, so tests can prove nothing is lost or repeated. */
 #define MAKE_NEW_FIIO_DECODER
@@ -13,7 +13,7 @@
 #include <unistd.h>
 
 #define RULE(x) do { if (!(x)) { fprintf(stderr, "decoder rule broken: %s (%s)\n", #x, __func__); abort(); } } while (0)
-typedef struct { long rate, ms, broken, cut, gain, channels, norate, flaky, start, pairs, wait, slow; } song;
+typedef struct { long rate, ms, broken, cut, gain, channels, norate, flaky, start, pairs, wait; } song;
 
 static int load(const char *path, song *s)
 {
@@ -27,7 +27,7 @@ static int load(const char *path, song *s)
     char *row = memmem(data, n, "FAKE\n", 5);
     if (!row) return -1;
     struct { const char *name; long *value; } fields[] = {{"rate", &s->rate}, {"ms", &s->ms}, {"broken", &s->broken}, {"cut", &s->cut}, {"gain", &s->gain},
-        {"channels", &s->channels}, {"norate", &s->norate}, {"flaky", &s->flaky}, {"start", &s->start}, {"pairs", &s->pairs}, {"wait", &s->wait}, {"slow", &s->slow}};
+        {"channels", &s->channels}, {"norate", &s->norate}, {"flaky", &s->flaky}, {"start", &s->start}, {"pairs", &s->pairs}, {"wait", &s->wait}};
     while ((row = strchr(row, '\n')) && *++row)
         for (size_t i = 0; i < sizeof(fields) / sizeof(*fields); ++i) {
             size_t k = strlen(fields[i].name);
@@ -87,7 +87,6 @@ int AudioCodecRead(int h, char *buffer, int size)
     static int hiccup;
     if (++hiccup % 37 == 0) return 0;
     if (hiccup % 8 == 0 && access(open_now, R_OK)) return -1;
-    if (s.slow) usleep((useconds_t)s.slow * 1000); /* a slow card */
     if ((s.flaky && opens % 2) || (s.start && sought && at == 0) || at >= end) return -1;
     int one = s.channels == 1 && !s.pairs, n = size / (one ? 4 : 8), *o = (int *)buffer;
     if (n > end - at) n = (int)(end - at);
