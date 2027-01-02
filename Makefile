@@ -6,7 +6,7 @@ DEPS ?= $(HOME)/rimakata-dev
 SDK ?= $(DEPS)/sdk
 MBEDTLS ?= $(DEPS)/mbedtls
 BUILD ?= $(DEPS)/build/make
-VERSION := 1.12.2
+VERSION := 1.12.5
 # Where newer versions are published: owner/repository on GitHub. A fork says here whose it is, so that checking for an update
 # finds the fork's own releases and not those of Rimakata itself. It must be signed with the key that assets/pembaruan.pub is
 # the other half of, or the app will refuse to install it.
