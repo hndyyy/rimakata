@@ -10,6 +10,9 @@ typedef enum { F16, F18, F18B, F21X, F22X, F25X, F30X, F40X, I16, I20, I26, I34,
 
 /* The app's own letters and signs. They come with the program, so this is quick. */
 void draw_init(void);
+/* A font on the card, if there is one, takes the place of the built-in one. Empty: none. */
+const char *draw_custom_font(void);
+void draw_set_custom_font(const char *path);
 /* The firmware's font, for letters that Red Hat Display lacks. */
 void draw_more_letters(const char *cjk);
 void draw_free(void);

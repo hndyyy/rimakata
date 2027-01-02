@@ -6,7 +6,8 @@
 
 #include "usage.h"
 
-#define THEME_COUNT 8
+#include "theme.h"
+#define THEME_COUNT THEME_ORIGINAL
 /* Behind the lyrics: a colour of the album, its picture out of focus, black, or a dark tone of one of the themes. */
 enum { BACK_ALBUM, BACK_PICTURE, BACK_BLACK, BACK_COLOR, BACK_COUNT = BACK_COLOR + THEME_COUNT };
 #define LYRICS_SIZES 3
@@ -24,7 +25,8 @@ typedef struct {
     bool replay_gain_set;   /* it was chosen here, not only followed from the Disc */
     int preamp;             /* dB added to everything, -12 to 12 */
     int cross;              /* CROSS_OFF at first, or how strong */
-    int color;              /* of the menus, 0 to THEME_COUNT - 1 */
+    int color;              /* of the menus: 0 to theme_count() - 1 */
+    uint32_t custom_ground, custom_ink, custom_accent, custom_dim; /* the colours of the one made by hand */
     int ears;               /* EARS_REST and EARS_USB, both on at first */
     char bluetooth[18]; /* the headphones in use, or empty */
     char lang[12]; /* empty: follow the system */

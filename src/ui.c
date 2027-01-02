@@ -46,6 +46,7 @@
 #include "splash.h"
 #include "stars.h"
 #include "stock.h"
+#include "theme.h"
 #include "storage.h"
 #include "store.h"
 #include "tags.h"
@@ -56,7 +57,7 @@
 #include "util.h"
 
 typedef enum { S_HOME, S_ALBUMS, S_ARTISTS, S_GENRES, S_LISTS, S_RECENT, S_TRACKS, S_PLAYER, S_LYRICS, S_QUEUE, S_MENU, S_INFO, S_SHARE, S_ADD, S_FILES, S_BAD_LRC,
-               S_DELETE, S_ACTIONS, S_ARRANGE, S_FILL, S_SETTINGS, S_BLUETOOTH, S_USB, S_DISC, S_EQ, S_CROSS, S_LANGUAGE, S_COLOR, S_NAP, S_WIFI, S_KEYS, S_CHECK, S_EARS, S_LOUD, S_VOLUME, S_CHARGE, S_PRIVACY, S_SCREEN, S_PICK, S_BACK, S_BATTERY, S_SPARE, S_ABOUT, S_SIZE, S_FETCH, S_GUIDE, S_STORAGE, S_ORDER, S_NIGHT, S_HOURS, S_LIGHT, S_LETTERS, S_SOUND, S_LOOKS, S_DEVICE, S_NEWS, S_MONTHS, S_MONTH, S_TRANSLATE, S_STARS, S_PREAMP } screen_id;
+               S_DELETE, S_ACTIONS, S_ARRANGE, S_FILL, S_SETTINGS, S_BLUETOOTH, S_USB, S_DISC, S_EQ, S_CROSS, S_LANGUAGE, S_COLOR, S_NAP, S_WIFI, S_KEYS, S_CHECK, S_EARS, S_LOUD, S_VOLUME, S_CHARGE, S_PRIVACY, S_SCREEN, S_PICK, S_BACK, S_BATTERY, S_SPARE, S_ABOUT, S_SIZE, S_FETCH, S_GUIDE, S_STORAGE, S_ORDER, S_NIGHT, S_HOURS, S_LIGHT, S_LETTERS, S_SOUND, S_LOOKS, S_DEVICE, S_NEWS, S_MONTHS, S_MONTH, S_TRANSLATE, S_STARS, S_PREAMP, S_CUSTOM_COLOR, S_FONT } screen_id;
 typedef enum { FINE, BAD_SONG, NO_CARD, NO_SOUND } trouble_id;
 typedef enum { FROM_ALL, FROM_ALBUM, FROM_ARTIST, FROM_GENRE, FROM_LIST, FROM_LIKES, FROM_SEARCH, FROM_NEW, FROM_OFTEN, FROM_FOLDER, FROM_STARS, FROM_COLD } source_kind; /* saved by number: new ones come last */
 
@@ -5722,7 +5723,7 @@ static void show_pick(void)
 
 static const char *back_name(int i)
 {
-    return text(i >= BACK_COLOR ? T_COLORS + i - BACK_COLOR : T_BACK_ALBUM + i);
+    return text(i >= BACK_COLOR ? (i - BACK_COLOR < THEME_ORIGINAL ? T_COLORS + i - BACK_COLOR : T_BACK_COLOR) : T_BACK_ALBUM + i);
 }
 
 static void time_option(const char *symbol, int which)
@@ -5871,7 +5872,9 @@ static void show_looks(void)
     option(IC_DARK_MODE, text(T_NIGHT), "", false, open_page, S_NIGHT);
     option_sub(night == NIGHT_HOURS ? night_span() : text(night == NIGHT_ALWAYS ? T_NIGHT_ALWAYS : T_OFF));
     option(IC_PALETTE, text(T_COLOR), "", false, open_page, S_COLOR);
-    option_sub(text(T_COLORS + color_choice));
+    option_sub(theme_get(color_choice)->name);
+    option(IC_FILE_DOWNLOAD, text(T_FONT), "", false, open_page, S_FONT);
+    option_sub(draw_custom_font()[0] ? text(T_FROM_CARD) : text(T_BUILTIN));
     option(IC_FORMAT_SIZE, text(T_MENU_SIZE), "", false, open_page, S_LETTERS);
     option_sub(text(T_SIZES + menu_large));
     option(IC_FORMAT_SIZE, text(T_LYRICS_SIZE), "", false, open_page, S_SIZE);
@@ -6345,33 +6348,83 @@ static void show_nap(void)
 
 /* ---- colour ---- */
 
-/* In the order of the rainbow, as they stand around the rim. All of them carry black writing. */
-static const uint32_t theme_colors[THEME_COUNT] = {0xFF86A5, 0xFF9466, 0xFFCB52, 0xC4F04A, 0x57E0B0, 0x66C4FF, 0xB09CFF, 0xE6E6EC};
-
 static void use_color(int i)
 {
     color_choice = i;
-    draw_theme(theme_colors[i]);
+    theme_apply(i);
     save();
     dirty = true;
 }
 
-/* A ring of colours, and in its middle how the chosen one looks. */
+static void describe_theme(int i, roll_row *r)
+{
+    const theme_preset *t = theme_get(i);
+    snprintf(r->title, sizeof(r->title), "%s", t->name);
+    snprintf(r->sub, sizeof(r->sub), "#%06X", (unsigned)(t->colors.accent & 0xFFFFFF));
+    r->symbol = IC_PALETTE;
+    r->on = i == color_choice;
+    r->more = i == theme_count() - 1;
+}
+
+static void tap_theme(int i)
+{
+    if (i == theme_count() - 1)
+        open_page(S_CUSTOM_COLOR);
+    else
+        use_color(i);
+}
+
 static void show_color(void)
 {
-    enum { DOT = 60, RADIUS = 108, MIDDLE = 188 };
-    for (int i = 0; i < THEME_COUNT; ++i) {
-        double turn = (i + 0.5) * 2 * 3.14159265 / THEME_COUNT;
-        int x = 180 + (int)lround(RADIUS * sin(turn)), y = MIDDLE - (int)lround(RADIUS * cos(turn));
-        lv_obj_t *o = solid(button(page, x - DOT / 2, y - DOT / 2, DOT, DOT, use_color, i), theme_colors[i]);
-        lv_obj_set_style_radius(o, DOT / 2, 0);
-        if (i == color_choice)
-            lv_obj_center(icon(o, IC_CHECK, I34, 0x000000));
+    list_page(theme_count(), describe_theme, tap_theme, NULL, T_COLOR);
+}
+
+/* ---- custom colours ---- */
+
+static int custom_which;
+
+static void pick_swatch(int color)
+{
+    uint32_t c = (uint32_t)color & 0xFFFFFF;
+    switch (custom_which) {
+    case 0: custom_palette.ground = c; break;
+    case 1: custom_palette.ink = c; break;
+    case 2: custom_palette.accent = c; break;
+    case 3: custom_palette.dim = c; break;
     }
-    lv_obj_t *o = filled(page, 180 - 60, MIDDLE - 58, 120, 116, 24, SURFACE);
-    lv_obj_align(icon(o, IC_PALETTE, I34, colors.accent), LV_ALIGN_TOP_MID, 0, 18);
-    words(o, 6, 62, 108, 1, F18B, colors.ink, text(T_COLORS + color_choice));
-    words(o, 6, 84, 108, 1, F16, colors.dim, text(T_COLOR));
+    custom_set = true;
+    theme_apply_custom();
+    color_choice = theme_count() - 1;
+    save();
+    go_back(0);
+    dirty = true;
+}
+
+static void pick_custom_part(int which)
+{
+    custom_which = which;
+    dirty = true;
+}
+
+static const uint32_t swatches[] = {
+    0x000000, 0x1E1E2E, 0x282828, 0x2E3440, 0x1A1B26, 0x191724, 0x002B36, 0x24273A,
+    0xFFFFFF, 0xCDD6F4, 0xEBDBB2, 0xECEFF4, 0xC0CAF5, 0xE0DEF4, 0x93A1A1, 0xCAD3F5,
+    0xFF86A5, 0xFF9466, 0xFFCB52, 0xC4F04A, 0x57E0B0, 0x66C4FF, 0xB09CFF, 0xE6E6EC,
+    0xCBA6F7, 0xF5A3C7, 0x87D4BE, 0xB8A0E8, 0xF5B894, 0x94D2E8, 0xBD93F9, 0xA7C080,
+    0x8839EF, 0xD20F39, 0x40A02B, 0x04A5E5, 0xEA76CB, 0xFE640B, 0x179299, 0xDF8E1D,
+};
+
+static void show_custom_color(void)
+{
+    static const int labels[] = {T_CUSTOM_GROUND, T_CUSTOM_INK, T_CUSTOM_ACCENT, T_CUSTOM_DIM};
+    for (int i = 0; i < 4; ++i)
+        option(IC_PALETTE, text(labels[i]), "", custom_which == i, pick_custom_part, i);
+    for (size_t i = 0; i < ARRAY_LEN(swatches); ++i) {
+        char hex[12];
+        snprintf(hex, sizeof(hex), "#%06X", (unsigned)(swatches[i] & 0xFFFFFF));
+        option(IC_PALETTE, hex, "", false, pick_swatch, (int)swatches[i]);
+    }
+    show_options(text(T_CUSTOM_COLOR), NULL);
 }
 
 /* ---- behind the lyrics ---- */
@@ -6379,8 +6432,8 @@ static void show_color(void)
 /* Dark enough for white words, with as much of the colour as that allows: made the way the albums get theirs. */
 static uint32_t back_tone(int theme)
 {
-    uint8_t one[3] = {(uint8_t)(theme_colors[theme] >> 16), (uint8_t)(theme_colors[theme] >> 8), (uint8_t)theme_colors[theme]};
-    return palette_from(one, 1, 0).wash;
+    const theme_preset *t = theme_get(theme);
+    return t->colors.wash;
 }
 
 /* What the words are mixed with. For the picture that is its average. */
@@ -6608,6 +6661,22 @@ static void pick_preamp(int db)
     player_gain(replay_gain, preamp_db);
     save();
     dirty = true;
+}
+
+/* ---- font from the card ---- */
+
+static void show_font(void)
+{
+    const char *path = draw_custom_font();
+    if (path[0]) {
+        char s[300];
+        snprintf(s, sizeof(s), "%s", path);
+        option(IC_FILE_DOWNLOAD, text(T_CUSTOM_FONT), s, true, nothing, 0);
+    } else {
+        option(IC_FILE_DOWNLOAD, text(T_BUILTIN), text(T_RED_HAT), false, nothing, 0);
+        option_sub(text(T_FONT_HINT));
+    }
+    show_options(text(T_FONT), text(T_FONT_HINT));
 }
 
 static void show_preamp(void)
@@ -6856,6 +6925,8 @@ static void build(void)
     case S_EQ: show_eq(); break;
     case S_STARS: show_stars(); break;
     case S_PREAMP: show_preamp(); break;
+    case S_CUSTOM_COLOR: show_custom_color(); break;
+    case S_FONT: show_font(); break;
     case S_CROSS: show_cross(); break;
     case S_LANGUAGE: show_language(); break;
     case S_COLOR: show_color(); break;
@@ -7511,6 +7582,12 @@ void ui_start(void)
     stars_start(store_path("bintang", path, sizeof(path)));
     autoeq_scan(opt.music);
     scrobble_start(opt.app);
+    { /* a font on the card takes the place of the built-in one */
+        char font_path[700];
+        snprintf(font_path, sizeof(font_path), "%s/fonts/custom.ttf", opt.music);
+        if (file_exists(font_path))
+            draw_set_custom_font(font_path);
+    }
     saved_state s = store_load();
     splash_step(16);
     follow_disc();
@@ -7538,6 +7615,12 @@ void ui_start(void)
     cross = cable_cross = s.cross;
     eq_cross(cross);
     color_choice = s.color;
+    if (s.custom_ground || s.custom_ink || s.custom_accent || s.custom_dim) {
+        custom_palette.ground = s.custom_ground;
+        custom_palette.ink = s.custom_ink;
+        custom_palette.accent = s.custom_accent;
+        custom_palette.dim = s.custom_dim;
+    }
     ears = s.ears;
     carries = s.carry_on;
     online_on = s.online;
@@ -7572,7 +7655,7 @@ void ui_start(void)
     usage_start(s.used);
     locked = false;
     disc_wifi = s.disc_wifi;
-    draw_theme(theme_colors[color_choice]);
+    theme_apply(color_choice);
     use_eq();
     ao_route("");
     ao_set_volume(volumes[0]);

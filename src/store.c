@@ -11,6 +11,7 @@
 
 #include "autoeq.h"
 #include "eq.h"
+#include "theme.h"
 #include "util.h"
 
 static char folder[512];
@@ -244,7 +245,7 @@ saved_state store_load(void)
         else if (!strcmp(row, "volume-usb"))
             s.usb_volume = limit(n, 0, 100, 25);
         else if (!strcmp(row, "warna"))
-            s.color = limit(n, 0, THEME_COUNT - 1, 0);
+            s.color = limit(n, 0, theme_count() - 1, 0);
         else if (!strcmp(row, "telinga"))
             s.ears = limit(n, 0, EARS_REST | EARS_USB, EARS_REST | EARS_USB);
         else if (!strcmp(row, "eq"))
@@ -255,6 +256,14 @@ saved_state store_load(void)
         }
         else if (!strcmp(row, "preamp"))
             s.preamp = limit(n, -12, 12, 0);
+        else if (!strcmp(row, "custom-ground"))
+            s.custom_ground = (uint32_t)strtoul(value, NULL, 16);
+        else if (!strcmp(row, "custom-ink"))
+            s.custom_ink = (uint32_t)strtoul(value, NULL, 16);
+        else if (!strcmp(row, "custom-accent"))
+            s.custom_accent = (uint32_t)strtoul(value, NULL, 16);
+        else if (!strcmp(row, "custom-dim"))
+            s.custom_dim = (uint32_t)strtoul(value, NULL, 16);
         else if (!strcmp(row, "crossfeed"))
             s.cross = limit(n, 0, CROSS_COUNT - 1, CROSS_OFF);
         else if (!strcmp(row, "bluetooth") && strlen(value) < sizeof(s.bluetooth))
@@ -331,9 +340,10 @@ void store_save(const saved_state *s)
     if (unread)
         return;
     char data[sizeof(last_saved)], path[600];
-    int n = snprintf(data, sizeof(data), "lagu=%s\nposisi=%d\nputar=%d\nlirik=%d\nvolume-dac=%d\nvolume-bt=%d\nvolume-usb=%d\nwarna=%d\ntelinga=%d\neq=%d\nreplaygain=%d\npreamp=%d\ncrossfeed=%d\nbluetooth=%s\nbahasa=%s\nacak=%d\nlanjut=%d\nkunci=%d\nkunci-tampil=%d\nkunci-jeda=%d\nlayar-mati=%d\nlayar-lirik=%d\nlatar-lirik=%d\nhuruf-lirik=%d\nhuruf-menu=%d\nurut-album=%d\nurut-lagu=%d\nmalam=%d %d %d %d\nbaterai-mah=%d\npemakaian=%d %d %d %d %d %d\nlirik-online=%d\nlirik-cadangan=%d\nwifi-disc=%d\nkabar=%d\nkabar-cek=%lld\nkabar-versi=%s\nkabar-buka=%d\nulang=%d\nsumber=%d\nsejak=%d\nurutan=%u %d %d\nke=%d\nnama=%s\nterjemahan=%d\nterjemahan-online=%d\n", s->path,
+    int n = snprintf(data, sizeof(data), "lagu=%s\nposisi=%d\nputar=%d\nlirik=%d\nvolume-dac=%d\nvolume-bt=%d\nvolume-usb=%d\nwarna=%d\ntelinga=%d\neq=%d\nreplaygain=%d\npreamp=%d\ncrossfeed=%d\nbluetooth=%s\nbahasa=%s\nacak=%d\nlanjut=%d\nkunci=%d\nkunci-tampil=%d\nkunci-jeda=%d\nlayar-mati=%d\nlayar-lirik=%d\nlatar-lirik=%d\nhuruf-lirik=%d\nhuruf-menu=%d\nurut-album=%d\nurut-lagu=%d\nmalam=%d %d %d %d\nbaterai-mah=%d\npemakaian=%d %d %d %d %d %d\nlirik-online=%d\nlirik-cadangan=%d\nwifi-disc=%d\nkabar=%d\nkabar-cek=%lld\nkabar-versi=%s\nkabar-buka=%d\nulang=%d\nsumber=%d\nsejak=%d\nurutan=%u %d %d\nke=%d\nnama=%s\nterjemahan=%d\nterjemahan-online=%d\ncustom-ground=%06lX\ncustom-ink=%06lX\ncustom-accent=%06lX\ncustom-dim=%06lX\n", s->path,
                      (int)s->position_ms, s->playing, s->on_lyrics, s->volume, s->far_volume, s->usb_volume, s->color, s->ears, s->eq, s->replay_gain, s->preamp, s->cross, s->bluetooth, s->lang, s->shuffle, s->carry_on, s->lock, s->lock_shows, s->lock_after, s->dark_after, s->lyrics_dark, s->lyrics_back, s->lyrics_size, s->menu_large, s->album_sort, s->song_sort, s->night, s->night_from, s->night_to, s->night_light, s->battery_mah, s->used[0].microamps, s->used[0].minutes, s->used[1].microamps, s->used[1].minutes, s->used[2].microamps, s->used[2].minutes, s->online, s->spare, s->disc_wifi, s->notice, s->notice_known, s->notice_version, s->notice_visits, s->repeat, s->source,
-                     s->source_since, s->order_seed, s->order_first, s->order_count, s->list_at, s->source_name, s->translated, s->translate);
+                     s->source_since, s->order_seed, s->order_first, s->order_count, s->list_at, s->source_name, s->translated, s->translate,
+                     (unsigned long)s->custom_ground, (unsigned long)s->custom_ink, (unsigned long)s->custom_accent, (unsigned long)s->custom_dim);
     if (n > 0 && (size_t)n < sizeof(data) && strcmp(data, last_saved) && write_file(store_path("terakhir", path, sizeof(path)), data, (size_t)n))
         memcpy(last_saved, data, (size_t)n + 1);
 }
