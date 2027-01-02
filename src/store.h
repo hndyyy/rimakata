@@ -9,7 +9,8 @@
 #include "theme.h"
 #define THEME_COUNT THEME_ORIGINAL
 /* Behind the lyrics: a colour of the album, its picture out of focus, black, or a dark tone of one of the themes. */
-enum { BACK_ALBUM, BACK_PICTURE, BACK_BLACK, BACK_COLOR, BACK_COUNT = BACK_COLOR + THEME_COUNT };
+enum { BACK_ALBUM, BACK_PICTURE, BACK_BLACK, BACK_COLOR, BACK_PHOTO, BACK_COUNT = BACK_PHOTO + 1 };
+/* BACK_COLOR..BACK_COLOR+THEME_ORIGINAL-1 are the old theme tones; the full themes are reached through the colour page. */
 #define LYRICS_SIZES 3
 #define EARS_REST 1 /* remind of a break */
 #define EARS_USB 2  /* ask before a DAC gets loud */

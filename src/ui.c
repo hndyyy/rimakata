@@ -47,6 +47,7 @@
 #include "stars.h"
 #include "stock.h"
 #include "theme.h"
+#include "jpeg.h"
 #include "storage.h"
 #include "store.h"
 #include "tags.h"
@@ -4494,6 +4495,12 @@ static void show_lyrics(void)
     if (s) {
         picture_create(&back_picture, page, 0, 0);
         picture_set(&back_picture, s->back, COVER_FULL, false);
+    } else if (lyrics_back == BACK_PHOTO) {
+        uint32_t *p = photo_load();
+        if (p) {
+            picture_create(&back_picture, page, 0, 0);
+            picture_set(&back_picture, p, photo_w, false);
+        }
     }
     if (!timed())
         tuning = TUNE_NOT;
@@ -5723,6 +5730,8 @@ static void show_pick(void)
 
 static const char *back_name(int i)
 {
+    if (i == BACK_PHOTO)
+        return text(T_BACK_PHOTO);
     return text(i >= BACK_COLOR ? (i - BACK_COLOR < THEME_ORIGINAL ? T_COLORS + i - BACK_COLOR : T_BACK_COLOR) : T_BACK_ALBUM + i);
 }
 
@@ -6437,10 +6446,65 @@ static uint32_t back_tone(int theme)
 }
 
 /* What the words are mixed with. For the picture that is its average. */
+/* Where the photo is kept, next to the music. */
+static char photo_path[700];
+static uint32_t *photo_data; /* RGB, turned into ARGB; kept until another photo is asked for */
+static int photo_w, photo_h;
+static bool photo_tried;
+
+/* Reads the JPEG into ARGB for the picture layer. Done once; if it fails, the words stand on black. */
+static uint32_t *photo_load(void)
+{
+    if (photo_tried)
+        return photo_data;
+    photo_tried = true;
+    if (!photo_path[0])
+        return NULL;
+    FILE *f = fopen(photo_path, "rb");
+    if (!f)
+        return NULL;
+    struct stat st;
+    if (fstat(fileno(f), &st) != 0 || st.st_size <= 0 || st.st_size > 12 << 20) {
+        fclose(f);
+        return NULL;
+    }
+    size_t length = (size_t)st.st_size;
+    int w, h, full_w, full_h;
+    atomic_bool stop = false;
+    uint8_t *rgb = jpeg_read(f, length, COVER_FULL, true, &stop, &w, &h, &full_w, &full_h);
+    fclose(f);
+    if (!rgb || w <= 0 || h <= 0)
+        return NULL;
+    uint32_t *argb = malloc(sizeof(uint32_t) * (size_t)(w * h));
+    if (!argb) {
+        free(rgb);
+        return NULL;
+    }
+    for (int i = 0; i < w * h; ++i)
+        argb[i] = 0xFF000000 | (uint32_t)rgb[i * 3] << 16 | (uint32_t)rgb[i * 3 + 1] << 8 | rgb[i * 3 + 2];
+    free(rgb);
+    photo_data = argb;
+    photo_w = w;
+    photo_h = h;
+    return argb;
+}
+
+static void photo_forget(void)
+{
+    free(photo_data);
+    photo_data = NULL;
+    photo_w = photo_h = 0;
+    photo_tried = false;
+}
+
 static uint32_t back_color(int choice, const cover *c)
 {
     const cover_scene *s = choice == BACK_PICTURE ? scene_of(c, 0) : NULL;
-    return s ? s->mean : choice == BACK_BLACK ? 0x000000 : choice >= BACK_COLOR ? back_tone(choice - BACK_COLOR) : c ? c->colors.wash : plain_colors.wash;
+    if (s)
+        return s->mean;
+    if (choice == BACK_PHOTO)
+        return 0x000000;
+    return choice == BACK_BLACK ? 0x000000 : choice >= BACK_COLOR && choice < BACK_PHOTO ? back_tone(choice - BACK_COLOR) : c ? c->colors.wash : plain_colors.wash;
 }
 
 static void use_back(int i)
@@ -6475,6 +6539,13 @@ static void show_back(void)
         lv_obj_set_style_clip_corner(o, true, 0);
         picture_create(&back_picture, o, -(180 - W / 2), -(MIDDLE - H / 2));
         picture_set(&back_picture, s->back, COVER_FULL, false);
+    } else if (lyrics_back == BACK_PHOTO) {
+        uint32_t *p = photo_load();
+        if (p) {
+            lv_obj_set_style_clip_corner(o, true, 0);
+            picture_create(&back_picture, o, -(180 - W / 2), -(MIDDLE - H / 2));
+            picture_set(&back_picture, p, photo_w, false);
+        }
     }
     words(o, 6, 18, W - 12, 1, F16, lv_color_to32(lv_color_mix(rgb(0xFFFFFF), rgb(back), 130)) & 0xFFFFFF, text(T_LYRICS_BACK));
     words(o, 6, 43, W - 12, 1, F21X, 0xFFFFFF, back_name(lyrics_back));
@@ -7587,6 +7658,9 @@ void ui_start(void)
         snprintf(font_path, sizeof(font_path), "%s/fonts/custom.ttf", opt.music);
         if (file_exists(font_path))
             draw_set_custom_font(font_path);
+        snprintf(photo_path, sizeof(photo_path), "%s/photos/background.jpg", opt.music);
+        if (!file_exists(photo_path))
+            photo_path[0] = '\0';
     }
     saved_state s = store_load();
     splash_step(16);

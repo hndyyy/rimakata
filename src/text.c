@@ -315,6 +315,7 @@ static const char *const table[T_COUNT][LANG_COUNT] = {
     [T_CUSTOM_ACCENT] = {"Aksen", "Accent", "强调色", "強調色"},
     [T_CUSTOM_DIM] = {"Redup", "Dim", "暗色", "暗色"},
     [T_BACK_COLOR] = {"Warna tema", "Theme colour", "主题色", "主題色"},
+    [T_BACK_PHOTO] = {"Foto", "Photo", "照片", "照片"},
     [T_STORAGE] = {"Penyimpanan", "Storage", "存储空间", "儲存空間"},
     [T_TF_CARD] = {"Kartu TF", "TF card", "TF 卡", "TF 卡"},
     [T_LEFT] = {"tersisa", "free", "可用", "可用"},
