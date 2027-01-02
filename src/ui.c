@@ -58,7 +58,7 @@
 #include "util.h"
 
 typedef enum { S_HOME, S_ALBUMS, S_ARTISTS, S_GENRES, S_LISTS, S_RECENT, S_TRACKS, S_PLAYER, S_LYRICS, S_QUEUE, S_MENU, S_INFO, S_SHARE, S_ADD, S_FILES, S_BAD_LRC,
-               S_DELETE, S_ACTIONS, S_ARRANGE, S_FILL, S_SETTINGS, S_BLUETOOTH, S_USB, S_DISC, S_EQ, S_CROSS, S_LANGUAGE, S_COLOR, S_NAP, S_WIFI, S_KEYS, S_CHECK, S_EARS, S_LOUD, S_VOLUME, S_CHARGE, S_PRIVACY, S_SCREEN, S_PICK, S_BACK, S_BATTERY, S_SPARE, S_ABOUT, S_SIZE, S_FETCH, S_GUIDE, S_STORAGE, S_ORDER, S_NIGHT, S_HOURS, S_LIGHT, S_LETTERS, S_SOUND, S_LOOKS, S_DEVICE, S_NEWS, S_MONTHS, S_MONTH, S_TRANSLATE, S_STARS, S_PREAMP, S_CUSTOM_COLOR, S_FONT } screen_id;
+               S_DELETE, S_ACTIONS, S_ARRANGE, S_FILL, S_SETTINGS, S_BLUETOOTH, S_USB, S_DISC, S_EQ, S_CROSS, S_LANGUAGE, S_COLOR, S_NAP, S_WIFI, S_KEYS, S_CHECK, S_EARS, S_LOUD, S_VOLUME, S_CHARGE, S_PRIVACY, S_SCREEN, S_PICK, S_BACK, S_BATTERY, S_SPARE, S_ABOUT, S_SIZE, S_FETCH, S_GUIDE, S_STORAGE, S_ORDER, S_NIGHT, S_HOURS, S_LIGHT, S_LETTERS, S_SOUND, S_LOOKS, S_DEVICE, S_NEWS, S_MONTHS, S_MONTH, S_TRANSLATE, S_STARS, S_PREAMP, S_CUSTOM_COLOR, S_FONT, S_ZEN } screen_id;
 typedef enum { FINE, BAD_SONG, NO_CARD, NO_SOUND } trouble_id;
 typedef enum { FROM_ALL, FROM_ALBUM, FROM_ARTIST, FROM_GENRE, FROM_LIST, FROM_LIKES, FROM_SEARCH, FROM_NEW, FROM_OFTEN, FROM_FOLDER, FROM_STARS, FROM_COLD } source_kind; /* saved by number: new ones come last */
 
@@ -3950,6 +3950,34 @@ static void turn_repeat(int unused)
     save();
 }
 
+/* The centre of the player, tapped once: all controls go, and what stays is the disc that turns with the song. A tap on it
+ * puts everything back. */
+static bool zen;
+
+static void center_tapped(lv_event_t *e)
+{
+    (void)e;
+    zen = true;
+    go(S_ZEN);
+}
+
+/* The disc that turns with the song: a big cover in the middle, spinning as the song plays. A tap brings the controls back. */
+static void show_zen(void)
+{
+    const cover *c = big_cover(current);
+    const cover_scene *s = scene_of(c, DISC);
+    if (s) {
+        picture_create(&back_picture, page, 0, 0);
+        picture_set(&back_picture, s->back, COVER_FULL, false);
+    }
+    show_disc_of(c, s, 180 - DISC / 2, 180 - DISC / 2, DISC, RING_GAP, 5);
+    /* Below the disc, the title and artist. */
+    if (current >= 0) {
+        words(page, 20, 300, 320, 1, F25X, 0xFFFFFF, title_of(song.title));
+        words(page, 20, 332, 320, 1, F18, 0xD5CCD0, artist_of(song.artist));
+    }
+}
+
 static void show_player(void)
 {
     const cover *c = big_cover(current);
@@ -3957,6 +3985,11 @@ static void show_player(void)
     picture_set(&back_picture, c ? c->full : NULL, COVER_FULL, false);
     nap_ring();
     icon_button(page, 150, status_line(16, c ? c->full : NULL) ? 23 : 4, 60, IC_EXPAND_MORE, I34, 0xFFFFFF, go_back, 0);
+    /* A tap on the cover opens the zen view. */
+    lv_obj_t *center = box(page, 36, 30, 288, 154);
+    lv_obj_add_flag(center, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_opa(center, LV_OPA_TRANSP, 0);
+    lv_obj_add_event_cb(center, center_tapped, LV_EVENT_SHORT_CLICKED, NULL);
 
     icon_button(page, 16, 131, 50, IC_MORE_HORIZ, I26, 0xFFFFFF, menu_now, 0);
     bool liked = likes_has(song.path);
@@ -6874,7 +6907,7 @@ static void show_months(void)
 /* Pages that are full, or for looking at rather than for choosing from: their letters stay as they are. */
 static bool own_letters(screen_id s)
 {
-    static const screen_id these[] = {S_PLAYER, S_LYRICS, S_SHARE, S_MONTH, S_ABOUT, S_KEYS, S_STORAGE, S_GUIDE, S_COLOR, S_BACK, S_CHECK, S_HOURS, S_LIGHT};
+    static const screen_id these[] = {S_PLAYER, S_LYRICS, S_ZEN, S_SHARE, S_MONTH, S_ABOUT, S_KEYS, S_STORAGE, S_GUIDE, S_COLOR, S_BACK, S_CHECK, S_HOURS, S_LIGHT};
     for (size_t i = 0; i < ARRAY_LEN(these); ++i)
         if (s == these[i])
             return true;
@@ -6901,7 +6934,7 @@ static void build(void)
         show_lock();
         return;
     }
-    if (current < 0 && (screen == S_PLAYER || screen == S_LYRICS || screen == S_QUEUE || screen == S_FILES || screen == S_BAD_LRC))
+    if (current < 0 && (screen == S_PLAYER || screen == S_LYRICS || screen == S_ZEN || screen == S_QUEUE || screen == S_FILES || screen == S_BAD_LRC))
         depth = 0;
     draw_larger(menu_large && !own_letters(screen));
     page_new |= page_old();
@@ -6909,7 +6942,7 @@ static void build(void)
     built = screen;
     rows_old = false;
     nap_text(view.minutes, sizeof(view.minutes)); /* also where the page has no sign for it, or refresh would find it old again and again */
-    bool sings = screen == S_PLAYER || screen == S_LYRICS;
+    bool sings = screen == S_PLAYER || screen == S_LYRICS || screen == S_ZEN;
     if (sings) {
         const cover *c = big_cover(current);
         colors = c ? c->colors : plain_colors;
@@ -6968,6 +7001,7 @@ static void build(void)
     case S_TRACKS: show_tracks(); break;
     case S_PLAYER: show_player(); break;
     case S_LYRICS: show_lyrics(); break;
+    case S_ZEN: show_zen(); break;
     case S_QUEUE: show_queue(); break;
     case S_MENU: show_menu(); break;
     case S_INFO: show_info(); break;
@@ -7054,6 +7088,29 @@ static void swipe(int dx, int dy)
     bool off_line = abs(dy) >= 90 && abs(dy) * 4 > abs(dx) * 5;
     if (hand.on_volume || (hand.seeking && !off_line && !flicked()) || roll_letters() || screen == S_KEYS)
         return;
+    if (screen == S_ZEN) {
+        if (abs(dy) >= 50 && abs(dy) * 4 > abs(dx) * 5) {
+            if (dy > 0) {
+                zen = false;
+                go_back(0);
+            } else
+                go(S_LYRICS);
+            return;
+        }
+        if (abs(dx) >= 50 && abs(dx) * 4 > abs(dy) * 5) {
+            if (dx < 0)
+                next_song(0);
+            else
+                previous_song(0);
+            return;
+        }
+        /* A tap in the middle brings the controls back. */
+        if (travel < REST_PIXELS) {
+            zen = false;
+            go_back(0);
+        }
+        return;
+    }
     if (abs(dx) >= 50 && abs(dx) * 4 > abs(dy) * 5) {
         if (dx > 0 && from_left_rim() && !(screen == S_GUIDE && guide_at == GUIDE_BACK)) {
             go_back(0);
@@ -7333,6 +7390,11 @@ static int refresh(int next)
         dirty |= strcmp(s, view.minutes) != 0;
         int angle = nap_angle();
         if (view.ring && abs(angle - view.angle) >= 2) /* a step that can be seen, no more often */
+            lv_arc_set_angles(view.ring, 0, (uint16_t)(view.angle = angle));
+    }
+    if (screen == S_ZEN && view.ring) {
+        int angle = song_angle();
+        if (angle != view.angle)
             lv_arc_set_angles(view.ring, 0, (uint16_t)(view.angle = angle));
     }
     if (view.now && playing) {
