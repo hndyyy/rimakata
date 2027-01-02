@@ -40,6 +40,9 @@ const cover *covers_get(bool big, uint64_t id);
 /* The picture with only its lowest part fading into the ground, to be photographed. Caller frees; NULL when none is kept. */
 uint32_t *cover_photo(uint64_t id, uint32_t ground);
 
+/* The whole picture for the locked screen, dark where the words stand: at the very top and below the middle. Caller frees. */
+uint32_t *cover_face(uint64_t id, const cover *c);
+
 /* For the locked screen and behind the lyrics: the whole picture far out of focus and dark enough for white words, its
  * average colour, and the picture as a round disc of this size (0: none). False without memory. Free both. */
 typedef struct {

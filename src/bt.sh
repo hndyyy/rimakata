@@ -213,15 +213,5 @@ scan)
     ;;
 connect) connect ;;
 disconnect) put_back; ask 5 disconnect "$address" >/dev/null ;;
-codec)
-    # What the headphones and the radio agreed on. BlueZ tells it for the transport; BlueALSA knows it too, and is asked when
-    # BlueZ says nothing.
-    said=$(ask 3 info "$address")
-    echo "$said" | sed -n 's/^[[:space:]]*Codec:[[:space:]]*//p' | head -n 1 | tr -d '\r'
-    if ! echo "$said" | grep -q '^[[:space:]]*Codec:'; then
-        p=$(bluealsa-cli list-pcms 2>/dev/null | grep -i "/dev_$(echo "$address" | tr : _)/a2dpsrc/sink" | head -n 1)
-        [ -n "$p" ] && bluealsa-cli codec "$p" 2>/dev/null | head -n 1 | tr -d '\r'
-    fi
-    ;;
 *) exit 64 ;;
 esac

@@ -12,15 +12,18 @@
 #include "util.h"
 
 #ifdef RK_TEST
-atomic_bool test_clock_lost;
+atomic_bool test_clock_lost, test_no_zone;
 #define LOST test_clock_lost
+#define NO_ZONE test_no_zone
 #else
 #define LOST false
+#define NO_ZONE false
 #endif
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER; /* answers come in on the network thread */
 static int64_t ahead; /* of clock_awake, in ms since 1970; 0: nobody has said it yet */
 static char file[600], this_time[40]; /* where it is kept, and the name the system gives to the time since it was switched on */
+static const zone *chosen; /* by the listener; NULL: what the Disc says */
 #define KEPT_MS 120000 /* Some servers keep an answer for a minute, and then it says when it was made. So this much earlier isn't news. */
 
 /* Later than this version, and early enough for a system that counts seconds in 32 bits. */
@@ -56,6 +59,7 @@ void clock_start(const char *path)
     snprintf(file, sizeof(file), "%s", path);
     snprintf(this_time, sizeof(this_time), "%s", id);
     pthread_mutex_unlock(&lock);
+    chosen = NULL;
 }
 
 /* "Mon, 28 Dec 2026 14:45:57 GMT" as seconds since 1970, or 0. */
@@ -69,10 +73,7 @@ static int64_t read_date(const char *s)
     const char *month = strstr(months, name);
     if (!month || (month - months) % 3 || day < 1 || day > 31 || year < 1970 || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 60)
         return 0;
-    int m = (int)(month - months) / 3 + 1, y = year - (m <= 2);
-    /* The days since 1970, counted in years that begin with March. */
-    int64_t days = (int64_t)y * 365 + y / 4 - y / 100 + y / 400 + (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + day - 1 - 719468;
-    return days * 86400 + hour * 3600 + minute * 60 + second;
+    return days_since_1970(year, (int)(month - months) / 3 + 1, day) * 86400 + hour * 3600 + minute * 60 + second;
 }
 
 void clock_hear(const char *head, int64_t came)
@@ -106,9 +107,41 @@ int64_t clock_now(void)
     return by ? (clock_awake() + by) / 1000 : clock_lost() ? 0 : (int64_t)time(NULL);
 }
 
-bool clock_local(struct tm *here)
+void clock_zone(const zone *z)
+{
+    chosen = z;
+}
+
+/* Without a zone it would be the time in London, and that is wrong nearly everywhere. */
+static bool disc_has_zone(void)
+{
+    return !NO_ZONE && (getenv("TZ") || access("/etc/localtime", R_OK) == 0);
+}
+
+bool clock_there(const zone *z, struct tm *there)
 {
     time_t t = (time_t)clock_now();
-    /* Without a zone it would be the time in London, and that is wrong nearly everywhere. */
-    return t && (getenv("TZ") || access("/etc/localtime", R_OK) == 0) && localtime_r(&t, here);
+    if (!t || (!z && !disc_has_zone()))
+        return false;
+    if (!z)
+        return localtime_r(&t, there);
+    t += zone_minutes(z, t) * 60;
+    return gmtime_r(&t, there);
+}
+
+bool clock_local(struct tm *here)
+{
+    return clock_there(chosen, here);
+}
+
+bool clock_disc(int *minutes)
+{
+    time_t t = (time_t)clock_now();
+    struct tm there;
+    if (!t) /* even a wrong day says which zone it is */
+        t = time(NULL);
+    if (!disc_has_zone() || !localtime_r(&t, &there))
+        return false;
+    *minutes = (int)(there.tm_gmtoff / 60);
+    return true;
 }

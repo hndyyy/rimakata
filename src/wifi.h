@@ -7,7 +7,7 @@
 typedef struct {
     char name[33 * 3];   /* for the screen */
     char hex[65];        /* the real name */
-    int signal;
+    int signal, mhz;     /* where it is heard best */
     bool open, usable, saved;
     bool disc;           /* known from the Disc's own Settings */
 } wifi_net;
@@ -26,6 +26,8 @@ void wifi_down(void);
 /* Empty password: open network. False when the password can't be right. */
 bool wifi_save(const char *hex, const char *password);
 void wifi_forget(const char *hex);
+/* The one that was picked by hand is looked for first from now on, on that channel. 0: nobody knows where it is, so nothing goes first. */
+void wifi_first(const char *hex, int mhz);
 /* First line the name, second line the password. */
 bool wifi_import(const char *path);
 /* Whether the networks of the Disc's Settings count here. They do at first. */

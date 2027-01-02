@@ -272,9 +272,21 @@ static void rank(month_best *list, int *count, const month_best *it, bool by_tim
     list[at] = *it;
 }
 
-/* What a month (or a whole year) was, from the numbers it holds. */
-static void report_fill(month_data *d, int month, const library *lib, month_report *out)
+bool months_report(int month, const library *lib, month_report *out)
 {
+    memset(out, 0, sizeof(*out));
+    if (!folder[0])
+        return false;
+    turn();
+    month_data *d = malloc(sizeof(*d));
+    if (d && month == now.month)
+        *d = now;
+    else if (d)
+        read_month(month, d);
+    if (!d || !(d->ms / 1000 || d->plays)) {
+        free(d);
+        return false;
+    }
     out->sum = (month_sum){.month = month, .seconds = (int)(d->ms / 1000), .plays = d->plays};
     qsort(d->songs, (size_t)d->count, sizeof(*d->songs), compare_song);
     /* Only what was heard, as a small collection of its own. */
@@ -316,78 +328,6 @@ static void report_fill(month_data *d, int month, const library *lib, month_repo
     groups_free(&g);
     free(few.tracks);
     free(is);
-}
-
-bool months_report(int month, const library *lib, month_report *out)
-{
-    memset(out, 0, sizeof(*out));
-    if (!folder[0])
-        return false;
-    turn();
-    month_data *d = malloc(sizeof(*d));
-    if (d && month == now.month)
-        *d = now;
-    else if (d)
-        read_month(month, d);
-    if (!d || !(d->ms / 1000 || d->plays)) {
-        free(d);
-        return false;
-    }
-    report_fill(d, month, lib, out);
-    free(d);
-    return true;
-}
-
-/* Puts one month's numbers into the year. A song that was heard in two months is counted once, with both. */
-static void year_add(month_data *d, const month_data *one)
-{
-    d->ms += one->ms;
-    d->plays += one->plays;
-    for (int i = 0; i < one->count; ++i) {
-        heard *h = NULL;
-        for (int k = 0; k < d->count && !h; ++k)
-            if (d->songs[k].song == one->songs[i].song)
-                h = &d->songs[k];
-        if (!h) {
-            if (d->count == MOST_SONGS) /* the year holds the same as a month: enough to name the best */
-                continue;
-            h = &d->songs[d->count++];
-            *h = (heard){.song = one->songs[i].song};
-        }
-        h->ms += one->songs[i].ms;
-        h->plays += one->songs[i].plays;
-    }
-}
-
-/* The whole year, as the month it would be if there were such a page. month of the report: year * 12. */
-bool months_year(int year, const library *lib, month_report *out)
-{
-    memset(out, 0, sizeof(*out));
-    if (!folder[0] || year < 1)
-        return false;
-    turn();
-    month_data *d = calloc(1, sizeof(*d)), *one = malloc(sizeof(*one));
-    if (!d || !one) {
-        free(d);
-        free(one);
-        return false;
-    }
-    for (int m = 0; m < 12; ++m) {
-        int month = year * 12 + m;
-        bool fine = true;
-        if (month == now.month)
-            *one = now;
-        else
-            fine = read_month(month, one);
-        if (fine)
-            year_add(d, one);
-    }
-    free(one);
-    if (!(d->ms / 1000 || d->plays)) {
-        free(d);
-        return false;
-    }
-    report_fill(d, year * 12, lib, out);
     free(d);
     return true;
 }

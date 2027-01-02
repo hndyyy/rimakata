@@ -5,12 +5,68 @@
 # Mandarin sederhana, dan Mandarin tradisional, masing-masing "nama|penjelasan". Pendek: nama paling banyak 24 huruf dan
 # penjelasan 29, karena satu baris di layar hanya selebar itu. Yang ditulis adalah yang bisa dilakukan orang, bukan cara membuatnya.
 
+1.12.5
+lock
+Wajah layar kunci|Jarum, sampul, atau piringan
+Lock screen faces|Hands, cover, or record
+锁屏样式|指针、封面或唱片
+鎖定畫面樣式|指針、封面或唱片
+screen
+Panel cepat|Tarik dari tepi atas layar
+Quick panel|Pull down from the top edge
+快捷面板|从屏幕顶部边缘下拉
+快捷面板|從螢幕頂端邊緣下拉
+language
+Zona waktu|Pilih menurut wilayahnya
+Time zone|Choose it by region
+时区|按地区选择
+時區|依地區選擇
+wifi
+Wi-Fi lebih cepat|Mencoba yang terakhir dulu
+Faster Wi-Fi|Tries the last network first
+Wi-Fi 连接更快|先尝试上次的网络
+Wi-Fi 連線更快|先嘗試上次的網路
+clock
+Jam meja|Menyala saat diisi daya
+Desk clock|Stays on while charging
+桌面时钟|充电时保持亮屏
+桌面時鐘|充電時保持亮起
+
+1.12.4
+download
+Unduh tanpa menunggu|Terjemahan, walau ganti lagu
+Get it without waiting|Translations come meanwhile
+后台下载翻译|切换歌曲也会继续
+背景下載翻譯|切換歌曲也會繼續
+clock
+Jatah terjemahan|Habis? Disebut kapan ada lagi
+Translation limit|Says when there are more
+翻译额度|用完时显示何时恢复
+翻譯額度|用完時顯示何時恢復
+bluetooth
+Bluetooth tanpa jeda|Juga bila sample rate berbeda
+Bluetooth without gaps|Even if sample rates differ
+蓝牙无缝播放|采样率不同也不停顿
+藍牙無縫播放|取樣率不同也不停頓
+
+1.12.3
+language
+Pilih terjemahan|Satu ketuk di layar lirik
+Choose translation|One tap on the lyrics page
+选择翻译|在歌词页面点一下
+選擇翻譯|在歌詞頁面點一下
+download
+Unduh per lagu|Lalu tampil tanpa Wi-Fi
+Get it song by song|Then shown without Wi-Fi
+按歌曲下载|之后无需 Wi-Fi 即可显示
+按歌曲下載|之後無需 Wi-Fi 即可顯示
+
 1.12.2
 language
-Terjemahan online|Nyalakan di menu lirik
-Online translation|Turn it on in the lyrics menu
-在线翻译|在歌词菜单中开启
-線上翻譯|在歌詞選單中開啟
+Terjemahan online|Di bawah tiap baris lirik
+Online translation|Below each line of lyrics
+在线翻译|显示在每行歌词下方
+線上翻譯|顯示在每行歌詞下方
 clock
 Jatahnya terbatas|Sekitar 7 lagu sehari
 A daily limit|About 7 songs a day

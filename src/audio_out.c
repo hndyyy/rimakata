@@ -51,12 +51,14 @@ static struct {
     int (*start)(void *pcm);
 } alsa;
 static void *remote; /* open instead of pcm */
+static unsigned int own_rate;     /* the one the headphones take; 0: they didn't say */
 static unsigned long remote_size; /* of its buffer, in frames; 0: unknown */
 static unsigned int rested;       /* frames of silence that were sent after the music */
 static bool only_rested;          /* and there was no music before */
 static pthread_mutex_t route_lock = PTHREAD_MUTEX_INITIALIZER;
 static char route[18];
 static bool route_changed;
+static unsigned int routes, opened, arrived; /* how often it changed, for which of them the sound was opened, and for which of them the player knows it */
 
 /* DAC attenuation in half decibels, larger is quieter, 255 is silent. Every percent changes something, and always about as
  * much: 0.6 dB. The last fifth goes a little faster, up to all the DAC can give. */
@@ -210,6 +212,7 @@ void ao_route(const char *address)
     pthread_mutex_lock(&route_lock);
     if (strcmp(route, address)) {
         route_changed = true;
+        ++routes;
         usb_fresh = true;
     }
     snprintf(route, sizeof(route), "%s", address);
@@ -227,6 +230,21 @@ ao_kind ao_way(void)
 bool ao_wireless(void)
 {
     return ao_way() == AO_WIRELESS;
+}
+
+void ao_arrive(void)
+{
+    pthread_mutex_lock(&route_lock);
+    arrived = opened;
+    pthread_mutex_unlock(&route_lock);
+}
+
+bool ao_arrived(void)
+{
+    pthread_mutex_lock(&route_lock);
+    bool there = arrived == routes;
+    pthread_mutex_unlock(&route_lock);
+    return there;
 }
 
 static bool route_stays(void)
@@ -455,26 +473,40 @@ static bool open_remote(const char *address, unsigned int rate)
         guard_soon("sound: Bluetooth didn't open: %s", strerror(-result));
         return false;
     }
-    result = alsa.set_params(remote, S32_LE, INTERLEAVED, 2, rate, 1, 200000);
-    if (result < 0) {
-        note("Bluetooth at %u Hz: %s", rate, strerror(-result));
-        guard_soon("sound: Bluetooth refused %u Hz: %s", rate, strerror(-result));
+    /* They have agreed on one sample rate when they were connected, and nobody says which. But every other one is refused as long as
+     * it may not be changed on the way, so asking tells. With their own one the stream can stay open for songs of all rates. */
+    static const unsigned int known[] = {48000, 44100, 96000, 88200};
+    own_rate = 0;
+    for (size_t i = 0; i < ARRAY_LEN(known) && !own_rate; ++i)
+        if (alsa.set_params(remote, S32_LE, INTERLEAVED, 2, known[i], 0, 200000) >= 0)
+            own_rate = known[i];
+    if (!own_rate) { /* then alsa-lib does it, with a new stream for each rate */
         alsa.close(remote);
         remote = NULL;
-        return false;
+        result = alsa.open(&remote, name, PLAYBACK, 0);
+        if (result >= 0)
+            result = alsa.set_params(remote, S32_LE, INTERLEAVED, 2, rate, 1, 200000);
+        if (result < 0) {
+            note("Bluetooth at %u Hz: %s", rate, strerror(-result));
+            guard_soon("sound: Bluetooth refused %u Hz: %s", rate, strerror(-result));
+            if (remote)
+                alsa.close(remote);
+            remote = NULL;
+            return false;
+        }
     }
     unsigned long period;
     if (!alsa.get_params || alsa.get_params(remote, &remote_size, &period) < 0)
         remote_size = 0;
-    pcm_rate = rate;
-    buffer_frames = rate / 2;
+    pcm_rate = own_rate ? own_rate : rate;
+    buffer_frames = pcm_rate / 2;
     start_frames = 1;
     sent = 0;
     rested = 0;
     only_rested = true;
     far_peak = 0;
     far_told = false;
-    guard_soon("sound: Bluetooth at %u Hz, volume %d", rate, (int)far_volume);
+    guard_soon("sound: Bluetooth at %s%u Hz, volume %d", own_rate ? "their own rate, " : "", pcm_rate, (int)far_volume);
     return true;
 }
 
@@ -483,8 +515,9 @@ bool ao_open(unsigned int rate)
     char address[sizeof(route)];
     pthread_mutex_lock(&lock);
     pthread_mutex_lock(&route_lock);
-    bool ok = (remote || (pcm && (usb_bytes || !asleep))) && pcm_rate == rate && !route_changed;
+    bool ok = (remote || (pcm && (usb_bytes || !asleep))) && (pcm_rate == rate || ao_fixed()) && !route_changed;
     route_changed = false;
+    unsigned int to = routes;
     memcpy(address, route, sizeof(address));
     pthread_mutex_unlock(&route_lock);
     if (!ok) {
@@ -498,10 +531,25 @@ bool ao_open(unsigned int rate)
         if (!ok)
             close_pcm();
     }
+    if (ok) {
+        pthread_mutex_lock(&route_lock);
+        opened = to;
+        pthread_mutex_unlock(&route_lock);
+    }
     pthread_mutex_unlock(&lock);
     if (ok && !address[0] && applied != volume)
         ao_set_volume(volume);
     return ok;
+}
+
+unsigned int ao_rate(void)
+{
+    return pcm_rate;
+}
+
+bool ao_fixed(void)
+{
+    return remote && own_rate;
 }
 
 /* How much should be waiting, told by the clock: what was sent minus what had time to be played. */
@@ -735,15 +783,26 @@ bool ao_write(const int32_t *frames, unsigned int count)
     return write_out(frames, count);
 }
 
+/* Of all that was sent, silence too. */
+static long left_to_hear(void)
+{
+    long delay = device_delay();
+    return delay > 0 ? delay : (long)waiting(); /* not every driver tells */
+}
+
 unsigned int ao_delay(void)
 {
     if (!pcm && (!remote || only_rested))
         return 0;
-    long delay = device_delay();
-    if (delay <= 0) /* not every driver tells */
-        delay = (long)waiting();
-    delay -= (long)rested; /* of the music, the silence behind it doesn't count */
+    long delay = left_to_hear() - (long)rested; /* of the music, the silence behind it doesn't count */
     return delay <= 0 ? 0 : delay > (long)buffer_frames ? buffer_frames : (unsigned int)delay;
+}
+
+bool ao_begun(void)
+{
+    if (!remote)
+        return pcm && sent >= start_frames;
+    return left_to_hear() < (int64_t)sent; /* it begins when it is full, and the headphones hold some as well */
 }
 
 unsigned int ao_buffer(void)

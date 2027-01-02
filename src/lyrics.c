@@ -49,7 +49,7 @@ static struct {
     bool search, scan, join, rest, online, again;
     lyrics_song songs[MAX_SONGS];
     int count;
-    char hex[65], password[64];
+    wifi_net picked; /* by hand, for join; without a name there is none */
     int (*errand)(wifi_result, atomic_bool *);
     int (*due)(void);
     bool (*beside)(wifi_result, atomic_bool *);
@@ -204,45 +204,28 @@ static void note_path(char *out, size_t size, const char *song, const char *kind
 /* *settled: these have times, or were chosen by hand, so there is nothing to look for. */
 static lrc *on_card(const char *song, bool *settled)
 {
-    /* Where to look for a .lrc beside the song: same name, same name in capitals, and a lyrics/ subfolder. */
     static const char *const beside[] = {"%s.lrc", "%s.LRC"};
-    char note[700], path[1200], stem[1024], dir[1024];
+    char note[700], path[1100], stem[1024];
     lrc *l = NULL;
-    /* 1. What was chosen by hand, from the menu of files that are on the card. */
     note_path(note, sizeof(note), song, "pilih");
     char *choice = read_file(note, 1023, NULL);
     if (choice)
         take_file(&l, choice);
     free(choice);
     *settled = l != NULL;
-    /* 2. Beside the song: <song>.lrc, <song>.LRC. */
     path_stem(stem, sizeof(stem), song);
     for (size_t i = 0; i < ARRAY_LEN(beside) && !*settled; ++i) {
         snprintf(path, sizeof(path), beside[i], stem);
         *settled = take_file(&l, path);
     }
-    /* 3. In a lyrics/ subfolder next to the song: <dir>/lyrics/<name>.lrc. */
-    if (!*settled) {
-        snprintf(dir, sizeof(dir), "%s", stem);
-        char *slash = strrchr(dir, '/');
-        if (slash) {
-            *slash = '\0';
-            const char *base = slash + 1;
-            snprintf(path, sizeof(path), "%s/lyrics/%s.lrc", dir, base);
-            *settled = take_file(&l, path);
-        }
-    }
-    /* 4. What was downloaded into the app's own folder. */
     note_path(note, sizeof(note), song, "lrc");
     if (!*settled)
         *settled = take_file(&l, note);
-    /* 5. Words embedded in the tags. */
     char *inside = *settled ? NULL : tags_lyrics(song);
     if (inside)
         *settled = take(&l, inside, strlen(inside));
-    /* 6. What the internet had, as plain text, for want of something better. */
     note_path(note, sizeof(note), song, "txt");
-    if (!l)
+    if (!l) /* what the internet had, for want of something better */
         take_file(&l, note);
     return l;
 }
@@ -865,12 +848,15 @@ static void *run(void *unused)
         if (ask.join) {
             ask.join = false;
             retry_at = 0;
-            if (connected) {
-                pthread_mutex_unlock(&lock);
+            wifi_net picked = ask.picked;
+            ask.picked.hex[0] = '\0';
+            pthread_mutex_unlock(&lock);
+            if (connected)
                 wifi_down();
-                connected = false;
-                pthread_mutex_lock(&lock);
-            }
+            connected = false;
+            if (picked.hex[0])
+                wifi_first(picked.hex, picked.mhz);
+            pthread_mutex_lock(&lock);
         } else if (ask.scan) {
             ask.scan = false;
             pthread_mutex_unlock(&lock);
@@ -1162,6 +1148,11 @@ bool lyrics_join(const char *hex, const char *password)
         return false;
     pthread_mutex_lock(&lock);
     ask.join = true;
+    ask.picked = (wifi_net){0};
+    snprintf(ask.picked.hex, sizeof(ask.picked.hex), "%s", hex);
+    for (int i = 0; i < net_count; ++i)
+        if (!strcmp(nets[i].hex, hex))
+            ask.picked.mhz = nets[i].mhz;
     interrupt = true;
     scanned = SCAN_NONE;
     pthread_cond_signal(&wake);

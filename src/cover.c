@@ -318,12 +318,17 @@ static double smooth(double from, double to, double v)
     return t * t * (3 - 2 * t);
 }
 
-/* The whole screen: dark at the very top for the arrow, and from the middle down it becomes the ground for the controls. */
-static uint32_t *fade(const uint8_t *rgb, uint32_t ground, bool photo)
+/* The whole screen: dark at the very top for the arrow, and from the middle down it becomes the ground for the controls. A photo
+ * only fades at the bottom. Behind the words of the locked screen the picture can still be made out, and white ones can be read
+ * on it, also when it is white itself. */
+typedef enum { FADE_SCREEN, FADE_PHOTO, FADE_LOCK } fade_kind;
+static uint32_t *fade(const uint8_t *rgb, uint32_t ground, fade_kind kind)
 {
     uint32_t *out = malloc(COVER_FULL * COVER_FULL * 4);
     for (int y = 0; out && y < COVER_FULL; ++y) {
-        double t = photo ? smooth(125, 208, y) : fmax(0.6 * (1 - smooth(10, 105, y)), smooth(50, 190, y) * 0.97);
+        double t = kind == FADE_PHOTO  ? smooth(125, 208, y)
+                   : kind == FADE_LOCK ? fmax(0.64 * (1 - smooth(36, 96, y)), 0.68 * smooth(98, 178, y) + 0.2 * smooth(200, 310, y))
+                                       : fmax(0.6 * (1 - smooth(10, 105, y)), smooth(50, 190, y) * 0.97);
         uint32_t k = (uint32_t)(t * 256), r = (ground >> 16 & 255) * k, g = (ground >> 8 & 255) * k, b = (ground & 255) * k;
         const uint8_t *p = rgb + y * COVER_FULL * 3;
         uint32_t *o = out + y * COVER_FULL;
@@ -381,7 +386,7 @@ cover *cover_make(const char *path, uint64_t id, const char *cache_dir, bool big
     c->thumb = shape(small, SMALL, COVER_THUMB, 8);
     c->dot = shape(small, SMALL, COVER_DOT, COVER_DOT / 2.0);
     if (big) {
-        c->full = fade(full, c->colors.ground, false);
+        c->full = fade(full, c->colors.ground, FADE_SCREEN);
         c->mid = shape(full, COVER_FULL, COVER_MID, 12);
     }
     free(full);
@@ -578,8 +583,28 @@ uint32_t *cover_photo(uint64_t id, uint32_t ground)
 {
     enum { BYTES = COVER_FULL * COVER_FULL * 3 };
     uint8_t *full = malloc(BYTES);
-    uint32_t *out = full && cached(cache, id, "besar", full, BYTES, false) ? fade(full, ground, true) : NULL;
+    uint32_t *out = full && cached(cache, id, "besar", full, BYTES, false) ? fade(full, ground, FADE_PHOTO) : NULL;
     free(full);
+    return out;
+}
+
+/* The picture as it is; the one on the screen, faded, where none is kept. */
+static uint8_t *whole(uint64_t id, const cover *c)
+{
+    enum { BYTES = COVER_FULL * COVER_FULL * 3 };
+    uint8_t *raw = malloc(BYTES);
+    if (raw && !cached(cache, id, "besar", raw, BYTES, false))
+        for (int i = 0; i < COVER_FULL * COVER_FULL; ++i)
+            for (int k = 0; k < 3; ++k)
+                raw[i * 3 + k] = (uint8_t)(c->full[i] >> (16 - k * 8));
+    return raw;
+}
+
+uint32_t *cover_face(uint64_t id, const cover *c)
+{
+    uint8_t *raw = whole(id, c);
+    uint32_t *out = raw ? fade(raw, c->colors.ground, FADE_LOCK) : NULL;
+    free(raw);
     return out;
 }
 
@@ -646,16 +671,10 @@ static uint32_t *out_of_focus(const uint8_t *few)
 
 bool cover_scene_make(uint64_t id, const cover *c, int disc, cover_scene *out)
 {
-    enum { BYTES = COVER_FULL * COVER_FULL * 3 };
-    uint8_t *raw = malloc(BYTES), few[SPOTS * SPOTS * 3];
+    uint8_t *raw = whole(id, c), few[SPOTS * SPOTS * 3];
     memset(out, 0, sizeof(*out));
     if (!raw)
         return false;
-    if (!cached(cache, id, "besar", raw, BYTES, false)) { /* none is kept: the one on the screen, faded as it is */
-        for (int i = 0; i < COVER_FULL * COVER_FULL; ++i)
-            for (int k = 0; k < 3; ++k)
-                raw[i * 3 + k] = (uint8_t)(c->full[i] >> (16 - k * 8));
-    }
     square(raw, COVER_FULL, COVER_FULL, few, SPOTS);
     long sum[3] = {0};
     for (int i = 0; i < SPOTS * SPOTS; ++i) {

@@ -461,6 +461,12 @@ int run_script(const char *script, const char *command, const char *argument, ch
     return closed && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
+int64_t days_since_1970(int year, int month, int day)
+{
+    int y = year - (month <= 2); /* counted in years that begin with March */
+    return (int64_t)y * 365 + y / 4 - y / 100 + y / 400 + (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1 - 719468;
+}
+
 bool newer_version(const char *version, const char *than)
 {
     int part[2][3];

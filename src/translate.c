@@ -22,20 +22,16 @@
 #define MOST_ANSWER 200000
 #define MOST_KEPT 600000
 #define PAUSE_MS 400      /* between two requests */
-#define LONGEST_MS 3600000
-#define HEAD "rimakata-terjemah 1"
-
+/* What is broken off after it was sent counts for the day, though nothing comes of it, and every other song breaks it off. So nothing is
+ * sent while somebody goes from song to song, nor right after a tap, which is often how that begins. */
 #ifdef RK_TEST
-atomic_int test_settle_ms = 1500;
-atomic_int test_rest_ms = 60000;
+atomic_int test_settle_ms = 2000;
 #define SETTLE_MS test_settle_ms
-#define REST_MS test_rest_ms
-#define OFFLINE_MS (5 * test_rest_ms)
 #else
-#define SETTLE_MS 1500 /* who only skips past a song doesn't need it */
-#define REST_MS 60000  /* after an answer that is no use */
-#define OFFLINE_MS 300000 /* after a failed connection, as for the lyrics */
+#define SETTLE_MS 2000
 #endif
+#define LONGEST_SETTLE 60000
+#define HEAD "rimakata-terjemah 1"
 
 typedef struct {
     uint64_t hash;
@@ -43,25 +39,30 @@ typedef struct {
     bool asked;        /* it had its turn, whatever came of it */
 } row;
 
-typedef struct {
+typedef struct sheet {
     int count, lines;
     row *rows; /* each different line once */
     int *place; /* of each line of the lyrics in there, or -1 */
     language to;
     char name[64]; /* where it is kept */
     bool own; /* it is in that language already */
+    bool wanted;           /* somebody asked for the rest of it, and it isn't there yet */
+    translate_state ended; /* how that went, until somebody is told */
+    struct sheet *next;    /* in the line */
 } sheet;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static http_server from;
 static void (*notify)(void);
-static sheet *now, *held; /* on the page; and the one a request is under way for, which may be an earlier one */
-static bool asking, queued, fresh; /* queued: the network thread knows of it, or is at it */
-static uint64_t since, rest_until;
-static translate_state trouble;
-static int failed; /* how often, one after the other */
+static sheet *now;  /* the words on the page */
+static sheet *line; /* those that were asked for, in that order, whatever is on the page */
+static sheet *held; /* a request is under way for this one, or it is being written down: so it stays there, wanted or not */
+static bool fresh;  /* there is something to be put beside the words on the page */
 static int64_t share_ends; /* in seconds since 1970: from then on there is a new one */
 static int used, loose;    /* letters sent; loose: those that were sent while nobody knew what time it is */
+static uint64_t calm;      /* nothing is sent before */
+static int patience;       /* for so long there must have been no other song. After each one that was lost it is twice as long */
+static bool broken_off;    /* something more urgent came up, and it goes on after that */
 
 static const char *const codes[LANG_COUNT] = {[LANG_ID] = "id", [LANG_EN] = "en", [LANG_HANS] = "zh-CN", [LANG_HANT] = "zh-TW"};
 
@@ -287,18 +288,6 @@ static int sent_today(void)
     return used;
 }
 
-/* The longer the service gives nothing of use, the longer it is left alone. A network can be there any moment, so for that the wait
- * stays the same. */
-static void wait_with(translate_state why, uint64_t ms)
-{
-    bool longer = why == TRANSLATE_SERVER;
-    for (int i = 0; longer && i < failed && ms < LONGEST_MS; ++i)
-        ms *= 2;
-    trouble = why;
-    rest_until = now_ms() + (ms < LONGEST_MS ? ms : LONGEST_MS);
-    failed += longer;
-}
-
 static void count_letters(int n)
 {
     loose += n;
@@ -342,13 +331,18 @@ static int next_piece(const sheet *s, char out[MOST_BYTES + 1], int *which, int 
     return n;
 }
 
-/* Is there no room any more, not even for the next line? */
-static bool used_up(const sheet *s)
+/* When so much was sent, is there no room any more, not even for the next line? */
+static bool too_much(const sheet *s, int sent)
 {
     for (int i = 0; i < s->count; ++i)
         if (!s->rows[i].asked)
-            return letters(s->rows[i].own) > DAY_LETTERS - sent_today();
+            return letters(s->rows[i].own) > DAY_LETTERS - sent;
     return false;
+}
+
+static bool used_up(const sheet *s)
+{
+    return too_much(s, sent_today());
 }
 
 /* ---- answers ---- */
@@ -421,64 +415,98 @@ static int fill_in(sheet *s, char *text, const int *which, int count)
     return got;
 }
 
-/* The same song was put away and taken out again while this was on its way: so it needn't be asked for once more. */
-static bool hand_over(sheet *from_this, sheet *to)
+/* ---- one after the other ---- */
+
+static bool in_line(const sheet *s)
 {
-    if (!to || strcmp(to->name, from_this->name) || to->count != from_this->count)
-        return false;
-    to->own = to->own || from_this->own;
-    for (int i = 0; i < to->count; ++i)
-        if (from_this->rows[i].asked && !to->rows[i].asked) {
-            to->rows[i].asked = true;
-            to->rows[i].other = from_this->rows[i].other;
-            from_this->rows[i].other = NULL;
+    const sheet *l = line;
+    while (l && l != s)
+        l = l->next;
+    return l != NULL;
+}
+
+static sheet *first(void)
+{
+    sheet *l = line;
+    while (l && !l->wanted)
+        l = l->next;
+    return l;
+}
+
+/* It isn't wanted any more. How that came is told while its words are on the page; TRANSLATE_IDLE is nothing to tell. */
+static void take_out(sheet *s, translate_state how)
+{
+    s->wanted = false;
+    s->ended = how;
+    if (s == held)
+        return;
+    for (sheet **l = &line; *l; l = &(*l)->next)
+        if (*l == s) {
+            *l = s->next;
+            break;
         }
-    return true;
+    s->next = NULL;
+    if (s != now)
+        sheet_free(s);
 }
 
-/* What has to be true for the next request. */
-static bool wanted(void)
+/* What holds for the first one holds for all. */
+static void end_all(translate_state how)
 {
-    return asking && missing(now) && now_ms() >= rest_until && !used_up(now);
+    for (sheet *s = line, *next; s; s = next) {
+        next = s->next;
+        take_out(s, s->wanted ? how : TRANSLATE_IDLE);
+    }
 }
 
-/* On the network thread, before it switches the Wi-Fi on: much can have changed since it was told of it. */
+/* On the network thread, before it switches the Wi-Fi on: much can have changed since it was told of it. That there is no more today is
+ * known without it. */
 static int due(void)
 {
     pthread_mutex_lock(&lock);
-    uint64_t t = now_ms(), settled = since + (uint64_t)SETTLE_MS;
-    queued = wanted();
-    int ms = !queued ? -1 : t < settled ? (int)(settled - t) : 0;
+    const sheet *s = first();
+    bool any = s != NULL, over = any && used_up(s);
+    if (over)
+        end_all(TRANSLATE_USED_UP);
     pthread_mutex_unlock(&lock);
-    return ms;
+    if (over && notify)
+        notify();
+    return any && !over ? 0 : -1;
 }
 
-/* On the network thread. */
+/* On the network thread. What goes wrong ends it for all that wait. Nobody tries again behind the listener's back. */
 static bool job(wifi_result network, atomic_bool *stop)
 {
+    static const char *const ends[] = {[TRANSLATE_IDLE] = "broken off", [TRANSLATE_DONE] = "done", [TRANSLATE_USED_UP] = "no more today", [TRANSLATE_OFFLINE] = "no network", [TRANSLATE_SERVER] = "no use"};
     static char piece[MOST_BYTES + 1], path[MOST_BYTES * 3 + 60];
     static int which[MOST_BYTES];
     uint64_t began = now_ms(), last = 0;
     int requests = 0, got = 0;
+    bool once = false;
+    translate_state how = network == WIFI_OK ? TRANSLATE_DONE : TRANSLATE_OFFLINE;
     pthread_mutex_lock(&lock);
-    bool offline = network != WIFI_OK && !*stop;
-    if (offline) /* also when nobody reads any more: the next look would only find out the same */
-        wait_with(TRANSLATE_OFFLINE, OFFLINE_MS);
-    while (network == WIFI_OK && !*stop && wanted()) {
-        if (now_ms() < since + (uint64_t)SETTLE_MS || now_ms() < last + PAUSE_MS) {
+    if (broken_off) /* by another song, most of the time, and the next one may be on its way */
+        calm = now_ms() + (uint64_t)patience;
+    for (sheet *s; how == TRANSLATE_DONE && !*stop && (s = first());) {
+        if (used_up(s)) {
+            how = TRANSLATE_USED_UP;
+            break;
+        }
+        if (now_ms() < last + PAUSE_MS || now_ms() < calm) {
             pthread_mutex_unlock(&lock);
             usleep(20000);
             pthread_mutex_lock(&lock);
             continue;
         }
-        sheet *s = held = now;
+        held = s;
+        bool guess = !clock_now() && too_much(s, used); /* only the answer tells whether there is a new share */
         int count, n = next_piece(s, piece, which, &count);
         snprintf(path, sizeof(path), "/get?langpair=Autodetect%%7C%s&q=", codes[s->to]);
         http_encode(path, sizeof(path), piece);
         pthread_mutex_unlock(&lock);
 
         char *body, *text;
-        int rest;
+        int rest; /* it always says until its midnight, so that means nothing */
         uint64_t sent = now_ms();
         int status = http_get(&from, path, &body, &rest, stop);
         reply r = understand(status, body, &text);
@@ -493,25 +521,26 @@ static bool job(wifi_result network, atomic_bool *stop)
         ++requests;
         pthread_mutex_lock(&lock);
         count_letters(r == REPLY_FULL ? DAY_LETTERS : r == REPLY_BAD && status != HTTP_UNHEARD ? 0 : n);
+        if (r != REPLY_BAD)
+            patience = SETTLE_MS;
+        else if (*stop && status == HTTP_UNHEARD) { /* lost: the next one waits longer, and a guess isn't made twice */
+            patience = patience * 2 < LONGEST_SETTLE ? patience * 2 : LONGEST_SETTLE;
+            once = guess;
+        }
         if (new_share && clock_now())
             share_ends = clock_now() + new_share;
-        failed = r == REPLY_BAD ? failed : 0;
-        if (r == REPLY_GOOD)
+        if (r == REPLY_GOOD) {
             got += fill_in(s, text, which, count);
-        else if (r == REPLY_OWN) { /* the lines of this request; others may be in another language */
+            fresh = fresh || s == now;
+        } else if (r == REPLY_OWN) { /* the lines of this request; others may be in another language */
             for (int i = 0; i < count; ++i)
                 s->rows[which[i]].asked = true;
             s->own = !missing(s) && !any_other(s);
         } else if (r == REPLY_BAD && !*stop)
-            wait_with(TRANSLATE_SERVER, rest * 1000ull > (uint64_t)REST_MS ? rest * 1000ull : (uint64_t)REST_MS);
+            how = TRANSLATE_SERVER;
         char *data = r == REPLY_GOOD || r == REPLY_OWN ? to_keep(s, &length) : NULL;
         store_path(s->name, kept, sizeof(kept));
         snprintf(share, sizeof(share), "%lld %d\n", (long long)share_ends, used);
-        held = NULL;
-        bool news = s == now || hand_over(s, now);
-        fresh = fresh || news;
-        if (s != now)
-            sheet_free(s);
         bool known = share_ends != 0;
         pthread_mutex_unlock(&lock);
         free(text);
@@ -520,14 +549,26 @@ static bool job(wifi_result network, atomic_bool *stop)
         free(data);
         if (known)
             write_file(store_path("jatah", kept, sizeof(kept)), share, strlen(share));
+
+        pthread_mutex_lock(&lock);
+        held = NULL;
+        if (!s->wanted)
+            take_out(s, TRANSLATE_IDLE);
+        else if (!missing(s))
+            take_out(s, s->own ? TRANSLATE_OWN : any_other(s) ? TRANSLATE_DONE : TRANSLATE_NONE);
+        pthread_mutex_unlock(&lock);
         if (notify)
             notify();
         pthread_mutex_lock(&lock);
     }
-    bool again = *stop && asking && missing(now);
-    queued = again;
-    if (requests || offline)
-        guard_soon("translation: %d lines, %d requests in %d ms, %d%% of the day left", got, requests, (int)(now_ms() - began), 100 - sent_today() * 100 / DAY_LETTERS);
+    if (*stop && how != TRANSLATE_USED_UP && how != TRANSLATE_SERVER) /* something more urgent came up: the rest comes after that */
+        how = TRANSLATE_IDLE;
+    broken_off = how == TRANSLATE_IDLE && first() && !once;
+    if (!broken_off)
+        end_all(once ? TRANSLATE_SERVER : how); /* who still looks at it is told that nothing came */
+    bool again = broken_off;
+    if (requests || how != TRANSLATE_DONE)
+        guard_soon("translation: %s, %d lines from %d requests in %d ms, %d%% of the day left", ends[how], got, requests, (int)(now_ms() - began), 100 - sent_today() * 100 / DAY_LETTERS);
     pthread_mutex_unlock(&lock);
     if (notify)
         notify();
@@ -541,10 +582,9 @@ void translate_start(const http_server *server, void (*changed)(void))
     char path[700];
     from = server ? *server : (http_server){0};
     notify = changed;
-    asking = queued = fresh = false;
-    since = rest_until = 0;
-    failed = 0;
+    fresh = false;
     share_ends = used = loose = 0;
+    broken_off = false;
     long long ends;
     int n;
     char *kept = read_file(store_path("jatah", path, sizeof(path)), 100, NULL);
@@ -559,65 +599,97 @@ void translate_start(const http_server *server, void (*changed)(void))
 void translate_stop(void)
 {
     pthread_mutex_lock(&lock);
-    sheet_free(now);
+    sheet *last = now;
     now = held = NULL;
-    asking = false;
+    if (last && !in_line(last))
+        sheet_free(last);
+    end_all(TRANSLATE_IDLE);
     pthread_mutex_unlock(&lock);
 }
 
 void translate_song(const lrc *words, language to)
 {
-    sheet *s = words && !words->plain ? sheet_of(words, to) : NULL;
-    pthread_mutex_lock(&lock);
-    if (now != held)
-        sheet_free(now);
+    pthread_mutex_lock(&lock); /* also while it reads what was kept: or it would miss what is being written down for it now */
+    sheet *s = words && !words->plain ? sheet_of(words, to) : NULL, *before = now;
     now = s;
+    for (sheet *l = line; s && l; l = l->next)
+        if (!strcmp(l->name, s->name) && l->count == s->count) { /* the same lines, though these words may repeat them in another way */
+            int *place = l->place;
+            l->place = s->place;
+            l->lines = s->lines;
+            s->place = place;
+            sheet_free(s);
+            now = l;
+            break;
+        }
+    if (before && before != now && !in_line(before))
+        sheet_free(before);
     fresh = words != NULL;
-    since = now_ms();
     pthread_mutex_unlock(&lock);
 }
 
-void translate_ask(bool may)
+bool translate_fetch(void)
 {
+    int waiting = 0, more = 0;
     pthread_mutex_lock(&lock);
-    may = may && from.host;
-    if (may && !asking) /* who only looks in for a moment doesn't need it yet */
-        since = now_ms();
-    asking = may;
-    bool begin = !queued && wanted();
-    queued = queued || begin;
+    bool begin = from.host && now && !now->wanted && missing(now);
+    if (begin && used_up(now)) {
+        more = clock_now() && share_ends > clock_now() ? (int)((share_ends - clock_now() + 59) / 60) : 0;
+        begin = false;
+    }
+    if (begin) {
+        now->wanted = true;
+        now->ended = TRANSLATE_IDLE;
+        broken_off = false;
+        patience = SETTLE_MS;
+        calm = now_ms() + (uint64_t)patience;
+        sheet **end = &line;
+        while (*end && *end != now)
+            end = &(*end)->next;
+        *end = now;
+        for (const sheet *s = line; s; s = s->next)
+            waiting += s->wanted;
+    }
+    bool wanted = now && now->wanted;
     pthread_mutex_unlock(&lock);
-    if (begin)
+    if (begin) {
+        guard_soon("translation: asked for, %d in the line", waiting);
         lyrics_beside(due, job);
+    } else if (!wanted)
+        guard_soon("translation: asked for, and there is nothing to be had for %d min", more);
+    return wanted;
 }
 
-void translate_retry(void)
+void translate_leave(void)
 {
     pthread_mutex_lock(&lock);
-    rest_until = 0;
-    failed = 0;
+    bool was = now && now->wanted;
+    if (was)
+        take_out(now, TRANSLATE_IDLE);
     pthread_mutex_unlock(&lock);
+    if (was)
+        guard_soon("translation: called off");
 }
 
-void translate_connected(void)
+void translate_drop(void)
 {
     pthread_mutex_lock(&lock);
-    if (trouble == TRANSLATE_OFFLINE)
-        rest_until = 0;
+    end_all(TRANSLATE_IDLE);
     pthread_mutex_unlock(&lock);
 }
 
 bool translate_give(lrc *words)
 {
     pthread_mutex_lock(&lock);
-    const char **texts = fresh && words ? calloc((size_t)words->count + 1, sizeof(*texts)) : NULL;
+    bool due = fresh && !(now && now->wanted && !missing(now)); /* the last of it comes together with how it ended */
+    const char **texts = due && words ? calloc((size_t)words->count + 1, sizeof(*texts)) : NULL;
     bool any = texts && words->given;
     for (int i = 0; texts && now && now->lines == words->count && i < words->count; ++i) {
         texts[i] = now->place[i] < 0 ? NULL : now->rows[now->place[i]].other;
         any = any || texts[i];
     }
     any = any && lrc_give(words, texts);
-    fresh = false;
+    fresh = fresh && !due;
     free(texts);
     pthread_mutex_unlock(&lock);
     return any;
@@ -626,19 +698,25 @@ bool translate_give(lrc *words)
 translate_state translate_get(void)
 {
     pthread_mutex_lock(&lock);
-    translate_state s = asking ? TRANSLATE_BUSY : TRANSLATE_IDLE;
-    if (!now)
-        s = TRANSLATE_IDLE;
-    else if (now->own)
-        s = TRANSLATE_OWN;
-    else if (!missing(now))
-        s = any_other(now) ? TRANSLATE_DONE : TRANSLATE_NONE;
-    else if (now == held) /* the answer to come may be the first to tell what day it is, and so what is left of it */
+    translate_state s = TRANSLATE_IDLE;
+    if (now && now->wanted) /* also while the last of it is written down: how it ended is known after that */
         s = TRANSLATE_BUSY;
-    else if (used_up(now))
+    else if (now && now->own)
+        s = TRANSLATE_OWN;
+    else if (now && !missing(now))
+        s = any_other(now) ? TRANSLATE_DONE : TRANSLATE_NONE;
+    else if (now && used_up(now))
         s = TRANSLATE_USED_UP;
-    else if (now_ms() < rest_until)
-        s = trouble;
+    pthread_mutex_unlock(&lock);
+    return s;
+}
+
+translate_state translate_ended(void)
+{
+    pthread_mutex_lock(&lock);
+    translate_state s = now ? now->ended : TRANSLATE_IDLE;
+    if (now)
+        now->ended = TRANSLATE_IDLE;
     pthread_mutex_unlock(&lock);
     return s;
 }
@@ -647,6 +725,25 @@ int translate_left(void)
 {
     pthread_mutex_lock(&lock);
     int left = 100 - (sent_today() * 100 + DAY_LETTERS - 1) / DAY_LETTERS;
+    bool unknown = !clock_now() && used;
     pthread_mutex_unlock(&lock);
-    return left < 0 ? 0 : left;
+    return unknown ? -1 : left < 0 ? 0 : left;
+}
+
+int translate_renews(void)
+{
+    pthread_mutex_lock(&lock);
+    sent_today();
+    int64_t t = clock_now();
+    int left = t && share_ends > t ? (int)(share_ends - t) : 0;
+    pthread_mutex_unlock(&lock);
+    return left;
+}
+
+bool translate_unsure(void)
+{
+    pthread_mutex_lock(&lock);
+    bool unsure = !clock_now() && now && too_much(now, used);
+    pthread_mutex_unlock(&lock);
+    return unsure;
 }

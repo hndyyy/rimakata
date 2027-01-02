@@ -125,8 +125,7 @@ static bool trusted(const mbedtls_ssl_context *ssl)
 
 /* most: 0 for a short answer, all of which has to be there in time; otherwise the size of the file. That may come in small
  * pieces, each with its length written before it. */
-static int talk(const http_server *server, const char *path, size_t most, char **body, size_t *size, int *rest, atomic_int *count, atomic_bool *stop,
-                const char *method, const char *payload, const char *auth)
+static int talk(const http_server *server, const char *path, size_t most, char **body, size_t *size, int *rest, atomic_int *count, atomic_bool *stop)
 {
     *body = NULL;
     *size = 0;
@@ -167,15 +166,10 @@ static int talk(const http_server *server, const char *path, size_t most, char *
     }
     if (*stop) /* nobody wants it any more, or it isn't allowed any more: then it isn't sent */
         goto done;
-    char request[4200], head_extra[600] = "";
-    if (auth)
-        snprintf(head_extra, sizeof(head_extra), "%s\r\n", auth);
-    if (payload) /* a body is sent whole, so its length is known before */
-        snprintf(head_extra + strlen(head_extra), sizeof(head_extra) - strlen(head_extra), "Content-Type: application/json\r\nContent-Length: %zu\r\n", strlen(payload));
+    char request[2600];
     int length = snprintf(request, sizeof(request),
-                          "%s %s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Rimakata/" RK_VERSION "\r\nAccept: %s\r\n%s"
-                          "Connection: close\r\n\r\n%s", method, server->base, path, server->host, server->accept ? server->accept : "application/json", head_extra,
-                          payload ? payload : "");
+                          "GET %s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Rimakata/" RK_VERSION "\r\nAccept: %s\r\n"
+                          "Connection: close\r\n\r\n", server->base, path, server->host, server->accept ? server->accept : "application/json");
     if (length < 0 || (size_t)length >= sizeof(request))
         goto done;
     for (int sent = 0; sent < length;) {
@@ -229,23 +223,33 @@ done:
     return status;
 }
 
+static atomic_bool in_vain, reached; /* since http_unanswered() was asked the last time */
+
+static int noted(int status, const atomic_bool *stop)
+{
+    if (status >= 0 || status == HTTP_UNHEARD) /* it was sent, so there is a way out, whoever stays silent after that */
+        reached = true;
+    else if (!*stop)
+        in_vain = true;
+    return status;
+}
+
+bool http_unanswered(void)
+{
+    bool way = atomic_exchange(&reached, false);
+    return atomic_exchange(&in_vain, false) && !way;
+}
+
 int http_get(const http_server *server, const char *path, char **body, int *rest, atomic_bool *stop)
 {
     size_t size;
-    return talk(server, path, 0, body, &size, rest, NULL, stop, "GET", NULL, NULL);
+    return noted(talk(server, path, 0, body, &size, rest, NULL, stop), stop);
 }
 
 int http_fetch(const http_server *server, const char *path, size_t most, char **body, size_t *size, atomic_int *count, atomic_bool *stop)
 {
     int rest;
-    return talk(server, path, most, body, size, &rest, count, stop, "GET", NULL, NULL);
-}
-
-/* POST with a JSON body, and a header line such as "Authorization: Token ...". This is for what sends more than it asks for. */
-int http_post(const http_server *server, const char *path, const char *json, const char *auth, char **body, int *rest, atomic_bool *stop)
-{
-    size_t size;
-    return talk(server, path, 0, body, &size, rest, NULL, stop, "POST", json, auth);
+    return noted(talk(server, path, most, body, size, &rest, count, stop), stop);
 }
 
 int http_parse(char *data, size_t length, char **body, size_t *size, int *rest)

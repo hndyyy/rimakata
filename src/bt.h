@@ -2,7 +2,6 @@
 #define RK_BT_H
 
 #include <stdbool.h>
-#include <stddef.h>
 
 /* Bluetooth headphones through the firmware's own BlueZ and BlueALSA. The launcher stops both when an app opens, so
  * bt.sh starts them again; what was paired on the Disc is known here too. */
@@ -38,9 +37,6 @@ void bt_disconnect(void);
 void bt_again(void);
 /* "AA:BB:CC:DD:EE:FF" and nothing else, for it ends up in commands. */
 bool bt_is_address(const char *s);
-/* What the headphones and the radio agreed on: "SBC", "AAC", "aptX" and the like. Costs a moment, so it is asked once for each
- * pair of headphones that is connected. False when nobody says. */
-bool bt_codec(const char *address, char *out, size_t size);
 
 /* For tests. The addresses that are connected right now, or -1 when the system can't tell; and how often to look. */
 extern int (*bt_links)(char (*list)[18], int max);
