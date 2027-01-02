@@ -4082,6 +4082,11 @@ static void show_stars(void)
     show_options(text(T_RATING), NULL);
 }
 
+#define DISC 182
+#define RING_GAP 9
+static const cover_scene *scene_of(const cover *c, int disc);
+static void show_disc_of(const cover *c, const cover_scene *s, int x, int y, int size, int gap, int width);
+
 static bool zen;
 
 static void center_tapped(lv_event_t *e)
@@ -4156,8 +4161,6 @@ static void show_player(void)
 
 /* The colours of the cover, far out of focus, and in front of them what time it is and which song plays. While nobody knows the time,
  * the cover has its place. Either way it is a disc, and the song a ring along its edge. */
-#define DISC 182
-#define RING_GAP 9
 #define SMALL_DISC 56
 #define SMALL_GAP 5
 static cover_scene scene; /* of scene_id, for the locked screen and behind the lyrics */
