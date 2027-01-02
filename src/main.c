@@ -17,6 +17,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#ifndef RK_FORK
+#define RK_FORK "devarify/rimakata"
+#endif
+
 #include <lvgl/lvgl.h>
 
 #include "decoder.h"
@@ -393,8 +397,13 @@ int main(int argc, char **argv)
         static const http_server server = {.host = "lrclib.net", .port = "443", .base = "/api"};
         static const http_server spare = {.host = "api.lrcmux.dev", .port = "443", .base = "/compat/lrclib/api"};
         static const http_server translator = {.host = "api.mymemory.translated.net", .port = "443", .base = ""};
-        static const http_server files = {.host = "raw.githubusercontent.com", .port = "443", .base = "/devarify/rimakata/main/dist", .accept = "*/*"};
-        static const http_server api = {.host = "api.github.com", .port = "443", .base = "/repos/devarify/rimakata/contents/dist", .accept = "application/vnd.github.raw+json"};
+        static char dist_base[220], dist_api[260];
+        snprintf(dist_base, sizeof(dist_base), "/%s/main/dist", RK_FORK);
+        snprintf(dist_api, sizeof(dist_api), "/repos/%s/contents/dist", RK_FORK);
+        static http_server files = {.host = "raw.githubusercontent.com", .port = "443", .accept = "*/*"};
+        static http_server api = {.host = "api.github.com", .port = "443", .accept = "application/vnd.github.raw+json"};
+        files.base = dist_base;
+        api.base = dist_api;
         ui_options options = {.music = "/tmp/sdcard", .data = "/usr/data/rimakata", .app = app,
                               .cjk_font = "/usr/project/config/fonts/SourceHanSans-Regular.ttc", .server = &server, .spare = &spare, .translate = &translator, .update = &files, .update_again = &api, .stock_songs = STOCK_SONGS, .stock_settings = STOCK_SETTINGS, .stock_wifi = STOCK_WIFI,
                               .can_switch_off = access(POWEROFF, X_OK) == 0 && geteuid() == 0};

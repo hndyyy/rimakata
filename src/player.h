@@ -26,6 +26,8 @@ unsigned int player_play(const char *path, int32_t position_ms, bool paused);
 void player_next(const char *path);
 void player_pause(bool paused);
 void player_seek(int32_t position_ms);
+/* Replay gain: from_tags uses what the tags say; preamp_db is added to everything. */
+void player_gain(bool from_tags, double preamp_db);
 /* Position of the sound that is coming out right now. */
 player_status player_get(void);
 

@@ -591,3 +591,53 @@ int likes_count(void)
 {
     return likes.count;
 }
+
+int lists_import(const library *lib)
+{
+    if (!lib)
+        return 0;
+    int made = 0;
+    DIR *d = opendir(stock);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        if (e->d_name[0] == '.')
+            continue;
+        if (!(has_ext(e->d_name, "m3u") || has_ext(e->d_name, "m3u8")))
+            continue;
+        if (!strcmp(e->d_name, LIKES))
+            continue;
+        char path[1024];
+        snprintf(path, sizeof(path), "%s/%s", stock, e->d_name);
+        char stem[1024], name[200];
+        path_stem(stem, sizeof(stem), path);
+        text_clean(name, sizeof(name), path_name(stem));
+        if (!*name)
+            continue;
+        int found = lists_find(name);
+        if (found >= 0 && lists_ours(found))
+            continue;
+        int i = lists_create(name);
+        if (i < 0)
+            continue;
+        rows r = load(path);
+        int count, *tracks = match(&r, lib, &count, NULL);
+        if (tracks && count)
+            lists_add_all(i, lib, tracks, count);
+        free(tracks);
+        rows_free(&r);
+        ++made;
+    }
+    if (d)
+        closedir(d);
+    return made;
+}
+
+bool lists_export(int i, const char *to)
+{
+    if (i < 0 || i >= list_count || !to)
+        return false;
+    rows r = load(lists[i].path);
+    bool ok = save(to, &r);
+    rows_free(&r);
+    return ok;
+}

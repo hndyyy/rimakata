@@ -213,5 +213,10 @@ scan)
     ;;
 connect) connect ;;
 disconnect) put_back; ask 5 disconnect "$address" >/dev/null ;;
+codec)
+    p=$(bluealsa-cli list-pcms 2>/dev/null | grep -i "/dev_$(echo "$address" | tr : _)/" | head -n 1)
+    [ -n "$p" ] || { echo "unknown"; exit 0; }
+    bluealsa-cli info "$p" 2>/dev/null | sed -n 's/^.*[Cc]odec[[:space:]]*:[[:space:]]*//p' | head -n 1
+    ;;
 *) exit 64 ;;
 esac

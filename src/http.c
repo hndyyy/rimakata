@@ -125,7 +125,7 @@ static bool trusted(const mbedtls_ssl_context *ssl)
 
 /* most: 0 for a short answer, all of which has to be there in time; otherwise the size of the file. That may come in small
  * pieces, each with its length written before it. */
-static int talk(const http_server *server, const char *path, size_t most, char **body, size_t *size, int *rest, atomic_int *count, atomic_bool *stop)
+static int talk(const http_server *server, const char *path, size_t most, const char *method, const char *payload, const char *auth, char **body, size_t *size, int *rest, atomic_int *count, atomic_bool *stop)
 {
     *body = NULL;
     *size = 0;
@@ -167,15 +167,36 @@ static int talk(const http_server *server, const char *path, size_t most, char *
     if (*stop) /* nobody wants it any more, or it isn't allowed any more: then it isn't sent */
         goto done;
     char request[2600];
-    int length = snprintf(request, sizeof(request),
-                          "GET %s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Rimakata/" RK_VERSION "\r\nAccept: %s\r\n"
-                          "Connection: close\r\n\r\n", server->base, path, server->host, server->accept ? server->accept : "application/json");
+    const char *accept = server->accept ? server->accept : "application/json";
+    size_t plen = payload ? strlen(payload) : 0;
+    int length;
+    if (payload && auth)
+        length = snprintf(request, sizeof(request),
+                          "%s %s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Rimakata/" RK_VERSION "\r\nAccept: %s\r\n"
+                          "Content-Type: application/json\r\nContent-Length: %zu\r\nAuthorization: %s\r\n"
+                          "Connection: close\r\n\r\n", method, server->base, path, server->host, accept, plen, auth);
+    else if (payload)
+        length = snprintf(request, sizeof(request),
+                          "%s %s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Rimakata/" RK_VERSION "\r\nAccept: %s\r\n"
+                          "Content-Type: application/json\r\nContent-Length: %zu\r\n"
+                          "Connection: close\r\n\r\n", method, server->base, path, server->host, accept, plen);
+    else
+        length = snprintf(request, sizeof(request),
+                          "%s %s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Rimakata/" RK_VERSION "\r\nAccept: %s\r\n"
+                          "Connection: close\r\n\r\n", method, server->base, path, server->host, accept);
     if (length < 0 || (size_t)length >= sizeof(request))
         goto done;
     for (int sent = 0; sent < length;) {
         result = mbedtls_ssl_write(&ssl, (unsigned char *)request + sent, (size_t)(length - sent));
         if (result > 0)
             sent += result;
+        else if (!again(result, fd, end, stop))
+            goto done;
+    }
+    for (size_t sent = 0; sent < plen;) {
+        result = mbedtls_ssl_write(&ssl, (unsigned char *)payload + sent, plen - sent);
+        if (result > 0)
+            sent += (size_t)result;
         else if (!again(result, fd, end, stop))
             goto done;
     }
@@ -243,13 +264,19 @@ bool http_unanswered(void)
 int http_get(const http_server *server, const char *path, char **body, int *rest, atomic_bool *stop)
 {
     size_t size;
-    return noted(talk(server, path, 0, body, &size, rest, NULL, stop), stop);
+    return noted(talk(server, path, 0, "GET", NULL, NULL, body, &size, rest, NULL, stop), stop);
+}
+
+int http_post(const http_server *server, const char *path, const char *payload, const char *auth, char **body, int *rest, atomic_bool *stop)
+{
+    size_t size;
+    return noted(talk(server, path, 0, "POST", payload, auth, body, &size, rest, NULL, stop), stop);
 }
 
 int http_fetch(const http_server *server, const char *path, size_t most, char **body, size_t *size, atomic_int *count, atomic_bool *stop)
 {
     int rest;
-    return noted(talk(server, path, most, body, size, &rest, count, stop), stop);
+    return noted(talk(server, path, most, "GET", NULL, NULL, body, size, &rest, count, stop), stop);
 }
 
 int http_parse(char *data, size_t length, char **body, size_t *size, int *rest)

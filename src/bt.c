@@ -437,3 +437,10 @@ void bt_again(void)
     pthread_cond_signal(&wake);
     pthread_mutex_unlock(&lock);
 }
+
+int bt_codec(const char *address, char *out, size_t size)
+{
+    if (!address || !bt_is_address(address))
+        return -1;
+    return run("codec", address, out, size, bt_look_ms);
+}

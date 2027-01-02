@@ -23,6 +23,8 @@ int http_get(const http_server *server, const char *path, char **body, int *rest
  * but not pause for longer than 15 s. *count goes along with what comes in,
  * and that is a little more than the file; it may be NULL. */
 int http_fetch(const http_server *server, const char *path, size_t most, char **body, size_t *size, atomic_int *count, atomic_bool *stop);
+/* HTTPS POST with a JSON body. auth is the value for the Authorization header, or NULL. *body is NUL-terminated; caller frees. */
+int http_post(const http_server *server, const char *path, const char *payload, const char *auth, char **body, int *rest, atomic_bool *stop);
 /* Whether the network led nowhere since this was asked the last time: there were questions, and not one of them could even be sent.
  * Those that were called off don't count. */
 bool http_unanswered(void);

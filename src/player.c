@@ -66,6 +66,8 @@ static struct {
 } song;
 
 static bool learned; /* only now is it known how fast it goes out, and a page may be about that */
+static double replay_gain = 1; /* 1: apply what the tags say; 0: ignore it */
+static double preamp = 1;       /* a fixed multiplier from the preamp setting */
 
 static void publish(player_state state, bool with_position)
 {
@@ -240,7 +242,8 @@ static way_out open_out(void)
 static void use_info(const decoder_info *info)
 {
     song.rate = (unsigned int)info->rate;
-    song.gain = info->gain_db != 0 ? powf(10, info->gain_db / 20) : 1;
+    double tag = info->gain_db != 0 ? powf(10, info->gain_db / 20) : 1;
+    song.gain = (1 + (tag - 1) * replay_gain) * preamp;
     /* Never push a loud song into clipping. */
     if (song.gain > 1 && song.gain * (info->peak > 0 ? info->peak : 1) > 1)
         song.gain = info->peak > 0 && info->peak < 1 ? 1 / info->peak : 1;
@@ -687,4 +690,10 @@ player_status player_get(void)
         s.position_ms = s.duration_ms;
     pthread_mutex_unlock(&lock);
     return s;
+}
+
+void player_gain(bool from_tags, double preamp_db)
+{
+    replay_gain = from_tags ? 1 : 0;
+    preamp = pow(10, preamp_db / 20);
 }

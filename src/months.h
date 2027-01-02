@@ -34,5 +34,7 @@ void months_heard(const char *song, int ms, bool once);
 int months_list(month_sum *out, int most);
 /* False when there is nothing about it. lib may be NULL: then nobody is named. */
 bool months_report(int month, const library *lib, month_report *out);
+/* All twelve months of a year as one report. */
+bool months_year(int year, const library *lib, month_report *out);
 
 #endif

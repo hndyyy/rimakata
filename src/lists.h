@@ -39,6 +39,10 @@ bool lists_remove(int i, const library *lib, int place);
 bool lists_move(int i, const library *lib, int from, int to);
 bool lists_put(int i, const library *lib, int place, const char *song);
 bool lists_delete(int i);
+/* Makes our own copies of the .m3u and .m3u8 playlists on the card. Returns how many were made. */
+int lists_import(const library *lib);
+/* Writes one playlist as an .m3u file. */
+bool lists_export(int i, const char *to);
 
 bool likes_has(const char *song);
 /* Returns the new state, or the old one when the card can't be written. */

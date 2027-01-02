@@ -44,9 +44,13 @@
 #include "roll.h"
 #include "search.h"
 #include "splash.h"
+#include "stars.h"
 #include "stock.h"
 #include "storage.h"
 #include "store.h"
+#include "scrobble.h"
+#include "backup.h"
+#include "autoeq.h"
 #include "tags.h"
 #include "text.h"
 #include "translate.h"
@@ -55,9 +59,9 @@
 #include "util.h"
 
 typedef enum { S_HOME, S_ALBUMS, S_ARTISTS, S_GENRES, S_LISTS, S_RECENT, S_TRACKS, S_PLAYER, S_LYRICS, S_QUEUE, S_MENU, S_INFO, S_SHARE, S_ADD, S_FILES, S_BAD_LRC,
-               S_DELETE, S_ACTIONS, S_ARRANGE, S_FILL, S_SETTINGS, S_BLUETOOTH, S_USB, S_DISC, S_EQ, S_CROSS, S_LANGUAGE, S_COLOR, S_NAP, S_WIFI, S_KEYS, S_CHECK, S_EARS, S_LOUD, S_VOLUME, S_CHARGE, S_PRIVACY, S_SCREEN, S_PICK, S_BACK, S_BATTERY, S_SPARE, S_ABOUT, S_SIZE, S_FETCH, S_GUIDE, S_STORAGE, S_ORDER, S_NIGHT, S_HOURS, S_LIGHT, S_LETTERS, S_SOUND, S_LOOKS, S_DEVICE, S_NEWS, S_MONTHS, S_MONTH, S_TRANSLATE, S_QUICK, S_FACE, S_ZONE, S_ZONES } screen_id;
+               S_DELETE, S_ACTIONS, S_ARRANGE, S_FILL, S_SETTINGS, S_BLUETOOTH, S_USB, S_DISC, S_EQ, S_CROSS, S_LANGUAGE, S_COLOR, S_NAP, S_WIFI, S_KEYS, S_CHECK, S_EARS, S_LOUD, S_VOLUME, S_CHARGE, S_PRIVACY, S_SCREEN, S_PICK, S_BACK, S_BATTERY, S_SPARE, S_ABOUT, S_SIZE, S_FETCH, S_GUIDE, S_STORAGE, S_ORDER, S_NIGHT, S_HOURS, S_LIGHT, S_LETTERS, S_SOUND, S_LOOKS, S_DEVICE, S_NEWS, S_MONTHS, S_MONTH, S_TRANSLATE, S_QUICK, S_FACE, S_ZONE, S_ZONES, S_STARS, S_PREAMP, S_CUSTOM_COLOR, S_FONT, S_ZEN } screen_id;
 typedef enum { FINE, BAD_SONG, NO_CARD, NO_SOUND } trouble_id;
-typedef enum { FROM_ALL, FROM_ALBUM, FROM_ARTIST, FROM_GENRE, FROM_LIST, FROM_LIKES, FROM_SEARCH, FROM_NEW, FROM_OFTEN, FROM_FOLDER } source_kind; /* saved by number: new ones come last */
+typedef enum { FROM_ALL, FROM_ALBUM, FROM_ARTIST, FROM_GENRE, FROM_LIST, FROM_LIKES, FROM_SEARCH, FROM_NEW, FROM_OFTEN, FROM_FOLDER, FROM_STARS, FROM_COLD } source_kind; /* saved by number: new ones come last */
 
 /* Where songs come from. An album is named by the path of one of its songs, a folder by its own path, with a "/" at the end when
  * the folders in it are meant as well, a search by what was typed, the others by their name. */
@@ -170,6 +174,9 @@ static void photo_forget(void)
     photo_tried = false;
 }
 static const zone *own_zone;      /* the clock goes by it; NULL: by what the Disc says */
+static bool replay_gain = true;
+static int preamp_db;
+static int color_choice;
 static int lyrics_back;           /* BACK_ALBUM and so on */
 static int lyrics_size;           /* one of lyrics_sizes */
 static bool translated;           /* the second language is shown as well */
@@ -658,7 +665,7 @@ static struct {
 
 static void save(void)
 {
-    saved_state s = {.position_ms = position(), .playing = playing || bt_first, .on_lyrics = screen == S_LYRICS || (screen == S_QUICK && depth && trail[depth - 1].id == S_LYRICS), .volume = volumes[0], .far_volume = volumes[1], .usb_volume = ear.remembered ? ear.wanted : volumes[2], .color = color_choice, .ears = ears, .eq = cable_eq, .cross = cable_cross,
+    saved_state s = {.position_ms = position(), .playing = playing || bt_first, .on_lyrics = screen == S_LYRICS || (screen == S_QUICK && depth && trail[depth - 1].id == S_LYRICS), .volume = volumes[0], .far_volume = volumes[1], .usb_volume = ear.remembered ? ear.wanted : volumes[2], .color = color_choice, .replay_gain = replay_gain, .preamp = preamp_db, .custom_ground = custom_palette.ground, .custom_ink = custom_palette.ink, .custom_accent = custom_palette.accent, .custom_dim = custom_palette.dim, .ears = ears, .eq = cable_eq, .cross = cable_cross,
                      .shuffle = queue_shuffle(), .carry_on = carries, .lock = lock_on, .lock_shows = lock_shows, .lock_after = lock_after, .lock_face = lock_face, .lock_stays = lock_stays, .dark_after = dark_after, .lyrics_dark = lyrics_dark, .lyrics_back = lyrics_back, .lyrics_size = lyrics_size, .translated = translated, .translate = translate_on, .menu_large = menu_large, .album_sort = (int)album_sort, .song_sort = (int)song_sort, .night = (int)night, .night_from = night_from, .night_to = night_to, .night_light = night_light, .light = own_light, .light_then = own_light ? power_of_disc() : 0, .battery_mah = cell_mah(), .used = {usage_of(0), usage_of(1), usage_of(2)}, .online = online_on, .spare = spare_on, .disc_wifi = disc_wifi, .notice = notice.on, .notice_known = notice.known, .notice_visits = notice.visits, .repeat = (int)queue_repeat(), .source = (int)playing_from.kind, .source_since = (int)playing_from.since};
     snprintf(s.path, sizeof(s.path), "%s", song.path);
     snprintf(s.source_name, sizeof(s.source_name), "%s", playing_from.name);
@@ -782,6 +789,8 @@ static int *gather(const source *from, int *count)
     case FROM_NEW: return library_newest(lib, 100, count);
     case FROM_OFTEN: return plays_tracks(lib, 50, from->since, count);
     case FROM_FOLDER: return folders_tracks(lib, from->name, count);
+    case FROM_STARS: return stars_tracks(lib, 4, count);
+    case FROM_COLD: return plays_cold(lib, 30, 200, count);
     }
     return NULL;
 }
@@ -2144,8 +2153,18 @@ static void tap_genre(int i)
 static const struct {
     int name;
     const char *symbol;
-} auto_lists[] = {{T_LATEST, IC_SCHEDULE}, {T_OFTEN, IC_WHATSHOT}}; /* from FROM_NEW on */
+    source_kind kind;
+} auto_lists[] = {{T_LATEST, IC_SCHEDULE, FROM_NEW}, {T_OFTEN, IC_WHATSHOT, FROM_OFTEN}, {T_STARRED, IC_AUTO_AWESOME, FROM_STARS}, {T_COLD, IC_HISTORY, FROM_COLD}};
 #define AUTO_LISTS (int)ARRAY_LEN(auto_lists)
+
+/* Which of them these songs are from, or -1: the kinds don't follow the order on the page. */
+static int auto_at(source_kind kind)
+{
+    for (int i = 0; i < AUTO_LISTS; ++i)
+        if (auto_lists[i].kind == kind)
+            return i;
+    return -1;
+}
 #define FIRST_LIST (AUTO_LISTS + 2) /* before it there are also the row for a new one, and what was heard in each month */
 static int auto_count[ARRAY_LEN(auto_lists)];
 static month_sum month_rows[MONTHS_KEPT + 1]; /* the latest first */
@@ -2210,12 +2229,12 @@ static void describe_list(int i, roll_row *r)
         return;
     }
     if (k < 0) {
-        snprintf(r->title, sizeof(r->title), "%s", text(auto_lists[i - 1].name));
+        snprintf(r->title, sizeof(r->title), "%s", text(auto_lists[i - 1].name)); /* names follow the order on the page */
         count_text(r->sub, sizeof(r->sub), auto_count[i - 1]);
         if (!auto_count[i - 1])
             snprintf(r->sub, sizeof(r->sub), "%s", text(T_OFTEN_FILLS));
         r->own = true;
-        r->symbol = auto_lists[i - 1].symbol;
+        r->symbol = auto_lists[i - 1].symbol; /* the same */
         return;
     }
     snprintf(r->title, sizeof(r->title), "%s", lists_name(k));
@@ -2264,7 +2283,7 @@ static void tap_list(int i)
         add_to_list(writable[i - 1]);
         go_back(0);
     } else if (i <= AUTO_LISTS)
-        open_source((source){.kind = (source_kind)(FROM_NEW + i - 1)});
+        open_source((source){.kind = auto_lists[i - 1].kind});
     else if (i < FIRST_LIST)
         open_months();
     else {
@@ -2642,7 +2661,7 @@ static void show_tracks(void)
     }
     const track *t = shown_count ? &lib->tracks[shown[0]] : NULL;
     bool all = from->kind == FROM_ALL || from->kind == FROM_SEARCH || folder;
-    const char *name = folder ? path_name(from->name) : from->kind == FROM_ALL ? text(T_ALL_SONGS) : from->kind == FROM_LIKES ? text(T_LIKED) : from->kind >= FROM_NEW ? text(auto_lists[from->kind - FROM_NEW].name) : from->kind == FROM_ALBUM ? album_of(t->album)
+    const char *name = folder ? path_name(from->name) : from->kind == FROM_ALL ? text(T_ALL_SONGS) : from->kind == FROM_LIKES ? text(T_LIKED) : auto_at(from->kind) >= 0 ? text(auto_lists[auto_at(from->kind)].name) : from->kind == FROM_ALBUM ? album_of(t->album)
                      : from->kind == FROM_ARTIST ? artist_of(from->name) : from->kind == FROM_GENRE && !from->name[0] ? text(T_NO_GENRE) : from->name;
     int songs = shown_count;
     for (int i = 0; i < inside.count; ++i)
@@ -2680,7 +2699,7 @@ static void show_tracks(void)
             picture_set(&back_picture, c ? c->mid : NULL, COVER_MID, true);
         } else {
             solid(tile, plain_colors.accent);
-            icon(tile, from->kind == FROM_LIKES ? IC_FAVORITE : from->kind == FROM_GENRE ? IC_SELL : from->kind >= FROM_NEW ? auto_lists[from->kind - FROM_NEW].symbol : IC_QUEUE_MUSIC, I44, plain_colors.wash);
+            icon(tile, from->kind == FROM_LIKES ? IC_FAVORITE : from->kind == FROM_GENRE ? IC_SELL : auto_at(from->kind) >= 0 ? auto_lists[auto_at(from->kind)].symbol : IC_QUEUE_MUSIC, I44, plain_colors.wash);
         }
         y = 170;
     }
@@ -4044,6 +4063,49 @@ static void turn_repeat(int unused)
     save();
 }
 
+static void pick_star(int stars)
+{
+    stars_set(menu_path, stars);
+    go_back(0);
+    dirty = true;
+}
+
+static void show_stars(void)
+{
+    int now = stars_get(menu_path);
+    char s[12];
+    option(IC_REMOVE, text(T_RATING_NONE), "", now == 0, pick_star, 0);
+    for (int i = 1; i <= STARS_MOST; ++i) {
+        snprintf(s, sizeof(s), "%d/5", i);
+        option(IC_AUTO_AWESOME, s, "", now == i, pick_star, i);
+    }
+    show_options(text(T_RATING), NULL);
+}
+
+static bool zen;
+
+static void center_tapped(lv_event_t *e)
+{
+    (void)e;
+    zen = true;
+    go(S_ZEN);
+}
+
+static void show_zen(void)
+{
+    const cover *c = big_cover(current);
+    const cover_scene *s = scene_of(c, DISC);
+    if (s) {
+        picture_create(&back_picture, page, 0, 0);
+        picture_set(&back_picture, s->back, COVER_FULL, false);
+    }
+    show_disc_of(c, s, 180 - DISC / 2, 180 - DISC / 2, DISC, RING_GAP, 5);
+    if (current >= 0) {
+        words(page, 20, 300, 320, 1, F25X, 0xFFFFFF, title_of(song.title));
+        words(page, 20, 332, 320, 1, F18, 0xD5CCD0, artist_of(song.artist));
+    }
+}
+
 static void show_player(void)
 {
     const cover *c = big_cover(current);
@@ -4052,6 +4114,10 @@ static void show_player(void)
     nap_ring();
     icon_button(page, 150, status_line(16, c ? c->full : NULL) ? 23 : 4, 60, IC_EXPAND_MORE, I34, 0xFFFFFF, go_back, 0);
 
+    lv_obj_t *center = box(page, 36, 30, 288, 154);
+    lv_obj_add_flag(center, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_opa(center, LV_OPA_TRANSP, 0);
+    lv_obj_add_event_cb(center, center_tapped, LV_EVENT_SHORT_CLICKED, NULL);
     icon_button(page, 16, 131, 50, IC_MORE_HORIZ, I26, 0xFFFFFF, menu_now, 0);
     bool liked = likes_has(song.path);
     icon_button(page, 294, 131, 50, liked ? IC_FAVORITE : IC_FAVORITE_BORDER, I26, liked ? colors.accent : 0xFFFFFF, like_now, 0);
@@ -6026,7 +6092,9 @@ static void show_pick(void)
 
 static const char *back_name(int i)
 {
-    return text(i >= BACK_COLOR ? T_COLORS + i - BACK_COLOR : T_BACK_ALBUM + i);
+    if (i == BACK_PHOTO)
+        return text(T_BACK_PHOTO);
+    return text(i >= BACK_COLOR && i < BACK_PHOTO ? T_COLORS + i - BACK_COLOR : T_BACK_ALBUM + i);
 }
 
 static void time_option(const char *symbol, int which)
@@ -6366,7 +6434,9 @@ static void show_looks(void)
     option(IC_DARK_MODE, text(T_NIGHT), "", false, open_page, S_NIGHT);
     option_sub(night == NIGHT_HOURS ? night_span() : text(night == NIGHT_ALWAYS ? T_NIGHT_ALWAYS : T_OFF));
     option(IC_PALETTE, text(T_COLOR), "", false, open_page, S_COLOR);
-    option_sub(text(T_COLORS + color_choice));
+    option_sub(theme_get(color_choice)->name);
+    option(IC_FILE_DOWNLOAD, text(T_FONT), "", false, open_page, S_FONT);
+    option_sub(draw_custom_font()[0] ? text(T_FROM_CARD) : text(T_BUILTIN));
     option(IC_FORMAT_SIZE, text(T_MENU_SIZE), "", false, open_page, S_LETTERS);
     option_sub(text(T_SIZES + menu_large));
     option(IC_FORMAT_SIZE, text(T_LYRICS_SIZE), "", false, open_page, S_SIZE);
@@ -6712,12 +6782,90 @@ static void show_settings(void)
     tile(in, 236, top, 98, high, open_page, S_EQ, IC_GRAPHIC_EQ, true, text(T_EQ), eq_name());
 }
 
+static void turn_gain(int unused)
+{
+    (void)unused;
+    replay_gain = !replay_gain;
+    player_gain(replay_gain, preamp_db);
+    save();
+    dirty = true;
+}
+
+static void pick_preamp(int db)
+{
+    preamp_db = db;
+    player_gain(replay_gain, preamp_db);
+    save();
+    dirty = true;
+}
+
+static void show_preamp(void)
+{
+    char s[16];
+    for (int db = -12; db <= 12; db += 3) {
+        snprintf(s, sizeof(s), "%+d dB", db);
+        option(db ? IC_VOLUME_UP : IC_REMOVE, s, "", preamp_db == db, pick_preamp, db);
+    }
+    show_options(text(T_PREAMP), NULL);
+}
+
 static void show_sound(void)
 {
     option(IC_COMPARE_ARROWS, "Crossfeed", cross_name(cross), false, open_page, S_CROSS);
+    option(IC_AUTO_AWESOME, text(T_REPLAYGAIN), text(replay_gain ? T_RG_TAGS : T_OFF), replay_gain, turn_gain, 0);
+    char level[20];
+    snprintf(level, sizeof(level), "%+d dB", preamp_db);
+    option(IC_VOLUME_UP, text(T_PREAMP), preamp_db ? level : text(T_OFF), false, open_page, S_PREAMP);
     option(IC_HEARING, text(T_EARS), "", false, open_page, S_EARS);
     option(IC_ALL_INCLUSIVE, text(T_CARRY_ON), text(carries ? T_ON : T_OFF), false, turn_carry, 0);
     show_options(text(T_SOUND), NULL);
+}
+
+static void show_font(void)
+{
+    const char *path = draw_custom_font();
+    if (path[0]) {
+        char s[300];
+        snprintf(s, sizeof(s), "%s", path);
+        option(IC_FILE_DOWNLOAD, text(T_CUSTOM_FONT), s, true, nothing, 0);
+    } else {
+        option(IC_FILE_DOWNLOAD, text(T_BUILTIN), text(T_RED_HAT), false, nothing, 0);
+        option_sub(text(T_FONT_HINT));
+    }
+    show_options(text(T_FONT), text(T_FONT_HINT));
+}
+
+static void make_backup(int unused)
+{
+    (void)unused;
+    char to[1100];
+    snprintf(to, sizeof(to), "%s/rimakata-cadangan.rkb", opt.music);
+    toast(text(backup_make(opt.data, to) ? T_BACKUP_DONE : T_REPORT_FAILED));
+}
+
+static void restore_backup(int unused)
+{
+    (void)unused;
+    char from[1100], s[160];
+    int count = 0;
+    snprintf(from, sizeof(from), "%s/rimakata-cadangan.rkb", opt.music);
+    bool okay = backup_restore(opt.data, from, &count);
+    snprintf(s, sizeof(s), text(T_RESTORE_DONE), count);
+    toast(okay ? s : text(T_REPORT_FAILED));
+}
+
+static void import_lists(int unused)
+{
+    (void)unused;
+    char s[80];
+    int made = lists_import(lib);
+    if (made > 0) {
+        lists_refresh(lib);
+        forget_groups();
+    }
+    snprintf(s, sizeof(s), text(T_IMPORTED), made > 0 ? made : 0);
+    toast(made > 0 ? s : text(T_REPORT_FAILED));
+    dirty = true;
 }
 
 /* The Disc itself, and what helps with it. */
@@ -6738,6 +6886,9 @@ static void show_device(void)
     option(IC_TUNE, text(T_FROM_DISC), "", false, open_page, S_DISC);
     option(IC_MEMORY, text(T_CHECK), "", false, open_page, S_CHECK);
     option(IC_LIGHTBULB, text(T_GUIDE), "", false, open_guide, 0);
+    option(IC_FILE_DOWNLOAD, text(T_IMPORT), "", false, import_lists, 0);
+    option(IC_MEMORY, text(T_BACKUP), "", false, make_backup, 0);
+    option(IC_HISTORY, text(T_RESTORE), "", false, restore_backup, 0);
     show_options(text(T_DEVICE), NULL);
 }
 
@@ -7111,48 +7262,101 @@ static void panel_built(void)
 /* ---- colour ---- */
 
 /* In the order of the rainbow, as they stand around the rim. All of them carry black writing. */
-static const uint32_t theme_colors[THEME_COUNT] = {0xFF86A5, 0xFF9466, 0xFFCB52, 0xC4F04A, 0x57E0B0, 0x66C4FF, 0xB09CFF, 0xE6E6EC};
-
 static void use_color(int i)
 {
     color_choice = i;
-    draw_theme(theme_colors[i]);
+    theme_apply(i);
     save();
     dirty = true;
 }
 
-/* A ring of colours, and in its middle how the chosen one looks. */
+static void describe_theme(int i, roll_row *r)
+{
+    const theme_preset *t = theme_get(i);
+    snprintf(r->title, sizeof(r->title), "%s", t->name);
+    snprintf(r->sub, sizeof(r->sub), "#%06X", (unsigned)(t->colors.accent & 0xFFFFFF));
+    r->symbol = IC_PALETTE;
+    r->on = i == color_choice;
+    r->more = i == theme_count() - 1;
+}
+
+static void tap_theme(int i)
+{
+    if (i == theme_count() - 1)
+        open_page(S_CUSTOM_COLOR);
+    else
+        use_color(i);
+}
+
 static void show_color(void)
 {
-    enum { DOT = 60, RADIUS = 108, MIDDLE = 188 };
-    for (int i = 0; i < THEME_COUNT; ++i) {
-        double turn = (i + 0.5) * 2 * 3.14159265 / THEME_COUNT;
-        int x = 180 + (int)lround(RADIUS * sin(turn)), y = MIDDLE - (int)lround(RADIUS * cos(turn));
-        lv_obj_t *o = solid(button(page, x - DOT / 2, y - DOT / 2, DOT, DOT, use_color, i), theme_colors[i]);
-        lv_obj_set_style_radius(o, DOT / 2, 0);
-        if (i == color_choice)
-            lv_obj_center(icon(o, IC_CHECK, I34, 0x000000));
+    list_page(theme_count(), describe_theme, tap_theme, NULL, T_COLOR);
+}
+
+/* ---- custom colours ---- */
+
+static int custom_which;
+
+static void pick_swatch(int color)
+{
+    uint32_t c = (uint32_t)color & 0xFFFFFF;
+    switch (custom_which) {
+    case 0: custom_palette.ground = c; break;
+    case 1: custom_palette.ink = c; break;
+    case 2: custom_palette.accent = c; break;
+    case 3: custom_palette.dim = c; break;
     }
-    lv_obj_t *o = filled(page, 180 - 60, MIDDLE - 58, 120, 116, 24, SURFACE);
-    lv_obj_align(icon(o, IC_PALETTE, I34, colors.accent), LV_ALIGN_TOP_MID, 0, 18);
-    words(o, 6, 62, 108, 1, F18B, colors.ink, text(T_COLORS + color_choice));
-    words(o, 6, 84, 108, 1, F16, colors.dim, text(T_COLOR));
+    custom_set = true;
+    theme_apply_custom();
+    color_choice = theme_count() - 1;
+    save();
+    go_back(0);
+    dirty = true;
+}
+
+static void pick_custom_part(int which)
+{
+    custom_which = which;
+    dirty = true;
+}
+
+static const uint32_t swatches[] = {
+    0x000000, 0x1E1E2E, 0x282828, 0x2E3440, 0x1A1B26, 0x191724, 0x002B36, 0x24273A,
+    0xFFFFFF, 0xCDD6F4, 0xEBDBB2, 0xECEFF4, 0xC0CAF5, 0xE0DEF4, 0x93A1A1, 0xCAD3F5,
+    0xFF86A5, 0xFF9466, 0xFFCB52, 0xC4F04A, 0x57E0B0, 0x66C4FF, 0xB09CFF, 0xE6E6EC,
+    0xCBA6F7, 0xF5A3C7, 0x87D4BE, 0xB8A0E8, 0xF5B894, 0x94D2E8, 0xBD93F9, 0xA7C080,
+    0x8839EF, 0xD20F39, 0x40A02B, 0x04A5E5, 0xEA76CB, 0xFE640B, 0x179299, 0xDF8E1D,
+};
+
+static void show_custom_color(void)
+{
+    static const int labels[] = {T_CUSTOM_GROUND, T_CUSTOM_INK, T_CUSTOM_ACCENT, T_CUSTOM_DIM};
+    for (int i = 0; i < 4; ++i)
+        option(IC_PALETTE, text(labels[i]), "", custom_which == i, pick_custom_part, i);
+    for (size_t i = 0; i < ARRAY_LEN(swatches); ++i) {
+        char hex[12];
+        snprintf(hex, sizeof(hex), "#%06X", (unsigned)(swatches[i] & 0xFFFFFF));
+        option(IC_PALETTE, hex, "", false, pick_swatch, (int)swatches[i]);
+    }
+    show_options(text(T_CUSTOM_COLOR), NULL);
 }
 
 /* ---- behind the lyrics ---- */
 
-/* Dark enough for white words, with as much of the colour as that allows: made the way the albums get theirs. */
 static uint32_t back_tone(int theme)
 {
-    uint8_t one[3] = {(uint8_t)(theme_colors[theme] >> 16), (uint8_t)(theme_colors[theme] >> 8), (uint8_t)theme_colors[theme]};
-    return palette_from(one, 1, 0).wash;
+    return theme_get(theme)->colors.wash;
 }
 
 /* What the words are mixed with. For the picture that is its average. */
 static uint32_t back_color(int choice, const cover *c)
 {
     const cover_scene *s = choice == BACK_PICTURE ? scene_of(c, 0) : NULL;
-    return s ? s->mean : choice == BACK_BLACK ? 0x000000 : choice >= BACK_COLOR ? back_tone(choice - BACK_COLOR) : c ? c->colors.wash : plain_colors.wash;
+    if (s)
+        return s->mean;
+    if (choice == BACK_PHOTO)
+        return 0x000000;
+    return choice == BACK_BLACK ? 0x000000 : choice >= BACK_COLOR && choice < BACK_PHOTO ? back_tone(choice - BACK_COLOR) : c ? c->colors.wash : plain_colors.wash;
 }
 
 static void use_back(int i)
@@ -7414,7 +7618,7 @@ static void list_page(int count, void (*describe)(int, roll_row *), action tap, 
 static void show_lists(void)
 {
     for (int i = 0; i < AUTO_LISTS; ++i)
-        free(collect(&(source){.kind = (source_kind)(FROM_NEW + i)}, &auto_count[i]));
+        free(collect(&(source){.kind = auto_lists[i].kind}, &auto_count[i]));
     month_count = months_list(month_rows, (int)ARRAY_LEN(month_rows));
     list_page(FIRST_LIST + lists_count(), describe_list, tap_list, NULL, T_PLAYLISTS);
 }
@@ -7431,7 +7635,7 @@ static void show_months(void)
 /* Pages that are full, or for looking at rather than for choosing from: their letters stay as they are. */
 static bool own_letters(screen_id s)
 {
-    static const screen_id these[] = {S_PLAYER, S_LYRICS, S_SHARE, S_MONTH, S_ABOUT, S_KEYS, S_STORAGE, S_GUIDE, S_COLOR, S_BACK, S_CHECK, S_HOURS, S_LIGHT, S_QUICK, S_FACE};
+    static const screen_id these[] = {S_PLAYER, S_LYRICS, S_ZEN, S_SHARE, S_MONTH, S_ABOUT, S_KEYS, S_STORAGE, S_GUIDE, S_COLOR, S_BACK, S_CHECK, S_HOURS, S_LIGHT, S_QUICK, S_FACE};
     for (size_t i = 0; i < ARRAY_LEN(these); ++i)
         if (s == these[i])
             return true;
@@ -7459,14 +7663,14 @@ static void build(void)
         show_lock();
         return;
     }
-    if (current < 0 && (screen == S_PLAYER || screen == S_LYRICS || screen == S_QUEUE || screen == S_FILES || screen == S_BAD_LRC))
+    if (current < 0 && (screen == S_PLAYER || screen == S_LYRICS || screen == S_ZEN || screen == S_QUEUE || screen == S_FILES || screen == S_BAD_LRC))
         depth = 0;
     draw_larger(menu_large && !own_letters(screen));
     page_new |= page_old();
     built_depth = depth;
     built = screen;
     rows_old = false;
-    bool sings = screen == S_PLAYER || screen == S_LYRICS;
+    bool sings = screen == S_PLAYER || screen == S_LYRICS || screen == S_ZEN;
     if (sings) {
         const cover *c = big_cover(current);
         colors = c ? c->colors : plain_colors;
@@ -7554,6 +7758,11 @@ static void build(void)
     case S_CROSS: show_cross(); break;
     case S_LANGUAGE: show_language(); break;
     case S_COLOR: show_color(); break;
+    case S_CUSTOM_COLOR: show_custom_color(); break;
+    case S_FONT: show_font(); break;
+    case S_STARS: show_stars(); break;
+    case S_PREAMP: show_preamp(); break;
+    case S_ZEN: show_zen(); break;
     case S_NAP: show_nap(); break;
     case S_WIFI: show_wifi(); break;
     case S_KEYS: show_keys(); break;
@@ -7621,6 +7830,15 @@ static void swipe(int dx, int dy)
         }
         if (screen == S_MONTH && (dx < 0 || month_table)) {
             month_turn(dx < 0);
+            return;
+        }
+        if (screen == S_ZEN) {
+            if (abs(dy) >= 50 && abs(dy) * 4 > abs(dx) * 5) {
+                if (dy > 0) { zen = false; go_back(0); }
+                else go(S_LYRICS);
+            } else if (abs(dx) >= 50)
+                step_song(dx < 0 ? 1 : -1, false);
+            else if (travel < REST_PIXELS) { zen = false; go_back(0); }
             return;
         }
         if (screen == S_PLAYER || screen == S_LYRICS)
@@ -7889,6 +8107,11 @@ static int refresh(int next)
         dirty |= minutes_went();
         int angle = nap_angle();
         if (view.ring && abs(angle - view.angle) >= 2) /* a step that can be seen, no more often */
+            lv_arc_set_angles(view.ring, 0, (uint16_t)(view.angle = angle));
+    }
+    if (screen == S_ZEN && view.ring) {
+        int angle = song_angle();
+        if (angle != view.angle)
             lv_arc_set_angles(view.ring, 0, (uint16_t)(view.angle = angle));
     }
     if (view.facts) { /* it may be sent another way while the page is open */
@@ -8247,6 +8470,15 @@ void ui_start(void)
     clock_zone(own_zone = zone_named(s.zone)); /* which month it is depends on that */
     plays_start(store_path("putaran", path, sizeof(path)));
     months_start(store_path("bulan", path, sizeof(path)));
+    stars_start(store_path("bintang", path, sizeof(path)));
+    autoeq_scan(opt.music);
+    scrobble_start(opt.app);
+    { /* a font on the card takes the place of the built-in one */
+        char font_path[700];
+        snprintf(font_path, sizeof(font_path), "%s/fonts/custom.ttf", opt.music);
+        if (file_exists(font_path))
+            draw_set_custom_font(font_path);
+    }
     splash_step(16);
     follow_disc();
     splash_step(28);
@@ -8268,6 +8500,15 @@ void ui_start(void)
     cross = cable_cross = s.cross;
     eq_cross(cross);
     color_choice = s.color;
+    if (s.custom_ground || s.custom_ink || s.custom_accent || s.custom_dim) {
+        custom_palette.ground = s.custom_ground;
+        custom_palette.ink = s.custom_ink;
+        custom_palette.accent = s.custom_accent;
+        custom_palette.dim = s.custom_dim;
+    }
+    replay_gain = s.replay_gain;
+    preamp_db = s.preamp;
+    player_gain(replay_gain, preamp_db);
     ears = s.ears;
     carries = s.carry_on;
     online_on = s.online;
@@ -8306,7 +8547,7 @@ void ui_start(void)
     usage_start(s.used);
     locked = false;
     disc_wifi = s.disc_wifi;
-    draw_theme(theme_colors[color_choice]);
+    theme_apply(color_choice);
     use_eq();
     ao_route("");
     ao_set_volume(volumes[0]);

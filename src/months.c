@@ -102,11 +102,11 @@ static void save(void)
     free(data);
 }
 
-static void add(uint64_t song, int64_t ms, int plays)
+static void merge_song(month_data *d, uint64_t song, int64_t ms, int plays)
 {
     heard *h = NULL;
-    for (int i = 0; i < now.count; ++i) {
-        heard *one = &now.songs[i];
+    for (int i = 0; i < d->count; ++i) {
+        heard *one = &d->songs[i];
         if (one->song == song) {
             h = one;
             break;
@@ -115,12 +115,17 @@ static void add(uint64_t song, int64_t ms, int plays)
             h = one;
     }
     if (!h || h->song != song) {
-        if (now.count < MOST_SONGS)
-            h = &now.songs[now.count++];
+        if (d->count < MOST_SONGS)
+            h = &d->songs[d->count++];
         *h = (heard){.song = song};
     }
     h->ms += ms;
     h->plays += plays;
+}
+
+static void add(uint64_t song, int64_t ms, int plays)
+{
+    merge_song(&now, song, ms, plays);
 }
 
 static int compare_month(const void *pa, const void *pb)
@@ -272,22 +277,8 @@ static void rank(month_best *list, int *count, const month_best *it, bool by_tim
     list[at] = *it;
 }
 
-bool months_report(int month, const library *lib, month_report *out)
+static void report_from(month_data *d, const library *lib, month_report *out)
 {
-    memset(out, 0, sizeof(*out));
-    if (!folder[0])
-        return false;
-    turn();
-    month_data *d = malloc(sizeof(*d));
-    if (d && month == now.month)
-        *d = now;
-    else if (d)
-        read_month(month, d);
-    if (!d || !(d->ms / 1000 || d->plays)) {
-        free(d);
-        return false;
-    }
-    out->sum = (month_sum){.month = month, .seconds = (int)(d->ms / 1000), .plays = d->plays};
     qsort(d->songs, (size_t)d->count, sizeof(*d->songs), compare_song);
     /* Only what was heard, as a small collection of its own. */
     library few = {.tracks = malloc(sizeof(track) * (size_t)(d->count + 1))};
@@ -328,6 +319,61 @@ bool months_report(int month, const library *lib, month_report *out)
     groups_free(&g);
     free(few.tracks);
     free(is);
+}
+
+bool months_report(int month, const library *lib, month_report *out)
+{
+    memset(out, 0, sizeof(*out));
+    if (!folder[0])
+        return false;
+    turn();
+    month_data *d = malloc(sizeof(*d));
+    if (d && month == now.month)
+        *d = now;
+    else if (d)
+        read_month(month, d);
+    if (!d || !(d->ms / 1000 || d->plays)) {
+        free(d);
+        return false;
+    }
+    out->sum = (month_sum){.month = month, .seconds = (int)(d->ms / 1000), .plays = d->plays};
+    report_from(d, lib, out);
     free(d);
+    return true;
+}
+
+bool months_year(int year, const library *lib, month_report *out)
+{
+    memset(out, 0, sizeof(*out));
+    if (!folder[0])
+        return false;
+    turn();
+    month_data *all = calloc(1, sizeof(*all));
+    if (!all)
+        return false;
+    all->month = year * 12;
+    bool any = false;
+    for (int m = 0; m < 12; ++m) {
+        int month = year * 12 + m;
+        month_data d;
+        if (month == now.month)
+            d = now;
+        else
+            read_month(month, &d);
+        if (d.ms / 1000 || d.plays) {
+            any = true;
+            all->ms += d.ms;
+            all->plays += d.plays;
+            for (int i = 0; i < d.count; ++i)
+                merge_song(all, d.songs[i].song, d.songs[i].ms, d.songs[i].plays);
+        }
+    }
+    if (!any) {
+        free(all);
+        return false;
+    }
+    out->sum = (month_sum){.month = year * 12, .seconds = (int)(all->ms / 1000), .plays = all->plays};
+    report_from(all, lib, out);
+    free(all);
     return true;
 }

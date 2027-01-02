@@ -6,9 +6,10 @@
 
 #include "usage.h"
 
-#define THEME_COUNT 8
+#include "theme.h"
+#define THEME_COUNT THEME_ORIGINAL
 /* Behind the lyrics: a colour of the album, its picture out of focus, black, or a dark tone of one of the themes. */
-enum { BACK_ALBUM, BACK_PICTURE, BACK_BLACK, BACK_COLOR, BACK_COUNT = BACK_COLOR + THEME_COUNT };
+enum { BACK_ALBUM, BACK_PICTURE, BACK_BLACK, BACK_COLOR, BACK_PHOTO, BACK_COUNT = BACK_PHOTO + 1 };
 #define LYRICS_SIZES 3
 /* What the locked screen shows: the time in digits, or with hands; the whole cover; or a record with the cover as its label. */
 enum { FACE_DIGITS, FACE_HANDS, FACE_COVER, FACE_RECORD, FACE_PHOTO, FACE_GIF, FACE_COUNT };
@@ -23,7 +24,11 @@ typedef struct {
     int volume_before_14;   /* of the sockets, as versions up to 1.3.0 counted it; -1: none was saved */
     int eq;                 /* -1 as on the Disc, 0 off, or a preset */
     int cross;              /* CROSS_OFF at first, or how strong */
-    int color;              /* of the menus, 0 to THEME_COUNT - 1 */
+    int color;              /* of the menus: 0 to theme_count() - 1 */
+    bool replay_gain;       /* what the tags say about loudness is used; on at first */
+    bool replay_gain_set;   /* it was chosen here, not only followed from the Disc */
+    int preamp;             /* dB added to everything, -12 to 12 */
+    uint32_t custom_ground, custom_ink, custom_accent, custom_dim;
     int ears;               /* EARS_REST and EARS_USB, both on at first */
     char bluetooth[18]; /* the headphones in use, or empty */
     char lang[12]; /* empty: follow the system */
