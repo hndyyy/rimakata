@@ -1,4 +1,5 @@
 #include "draw.h"
+#include "theme.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -49,11 +50,41 @@ static const struct {
 };
 
 /* The built-in font comes last: it holds the icons. */
+/* A font on the card, if there is one, takes the place of Red Hat Display. It is looked for as fonts/custom.ttf under the music
+ * folder, and once for each size. When it is not there, or it can't be read, the one that is built in is used as it was. */
+static char custom_font_path[600]; /* empty: none */
+
+const char *draw_custom_font(void)
+{
+    return custom_font_path;
+}
+
+void draw_set_custom_font(const char *path)
+{
+    snprintf(custom_font_path, sizeof(custom_font_path), "%s", path ? path : "");
+    /* The larger ones are loaded on demand, and they have to be made anew too. */
+    larger_known = false;
+}
+
+static const char *font_source(font_id id)
+{
+    if (custom_font_path[0] && id < I16)
+        return custom_font_path;
+    return kinds[id].name;
+}
+
 void draw_init(void)
 {
     for (int i = 0; i < F_COUNT; ++i) {
-        lv_ft_info_t f = {.name = kinds[i].name, .mem = kinds[i].from, .mem_size = (size_t)(kinds[i].to - kinds[i].from), .weight = (uint16_t)kinds[i].size};
+        lv_ft_info_t f = {.name = font_source(i), .mem = kinds[i].from, .mem_size = (size_t)(kinds[i].to - kinds[i].from), .weight = (uint16_t)kinds[i].size};
+        /* When a custom font is set, it is read from the file, not from memory. */
+        if (custom_font_path[0] && i < I16)
+            f.mem = NULL, f.mem_size = 0;
         fonts[i] = lv_ft_font_init(&f) ? f.font : NULL;
+        if (!fonts[i] && custom_font_path[0]) { /* the custom font didn't work: fall back to what is built in */
+            f = (lv_ft_info_t){.name = kinds[i].name, .mem = kinds[i].from, .mem_size = (size_t)(kinds[i].to - kinds[i].from), .weight = (uint16_t)kinds[i].size};
+            fonts[i] = lv_ft_font_init(&f) ? f.font : NULL;
+        }
         if (fonts[i])
             fonts[i]->fallback = &lv_font_montserrat_20;
     }

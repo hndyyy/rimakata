@@ -9,6 +9,7 @@
 
 #define MAX_LINES 5000
 #define MAX_TEXT 400
+#define MAX_WORDS 20000
 
 static int compare(const void *a, const void *b)
 {
@@ -105,7 +106,8 @@ static lrc *make(const char *text, size_t room)
         return NULL;
     l->memory = malloc(room);
     l->lines = malloc(sizeof(*l->lines) * MAX_LINES);
-    if (l->memory && l->lines)
+    l->words = malloc(sizeof(*l->words) * MAX_WORDS);
+    if (l->memory && l->lines && l->words)
         return l;
     lrc_free(l);
     return NULL;
@@ -141,7 +143,7 @@ static int pair_up(lrc_line *lines, int count)
         return count;
     for (int i = 0, end; i < count; i = end) {
         end = moment(lines, count, i, &said);
-        lrc_line one = {.at_ms = lines[i].at_ms, .text = lines[i].text};
+        lrc_line one = {.at_ms = lines[i].at_ms, .text = lines[i].text, .first_word = lines[i].first_word, .word_count = lines[i].word_count};
         bool first = true;
         for (int k = i; k < end; ++k) { /* never more than are read already, so they can be written over */
             lrc_line line = lines[k];
@@ -207,22 +209,50 @@ lrc *lrc_parse(const char *data, size_t length)
                 ;
         }
         if (count > first) {
-            /* Drop per-word stamps: <mm:ss.xx>. */
+            /* Parse per-word stamps: <mm:ss.xx>. */
             char words[MAX_TEXT];
             size_t n = 0;
+            int woff[MAX_TEXT];
+            int32_t wtime[MAX_TEXT];
+            int wcount = 0;
             while (*p && n + 1 < sizeof(words)) {
-                if (*p == '<' && (after = read_stamp(p, '<', '>', &at)))
+                if (*p == '<' && (after = read_stamp(p, '<', '>', &at))) {
                     p = after;
-                else
+                    if (n && wcount < MAX_TEXT) {
+                        woff[wcount] = (int)n;
+                        wtime[wcount] = at;
+                        ++wcount;
+                    }
+                } else
                     words[n++] = *p++;
             }
             words[n] = '\0';
             char *copy = memory + used;
             text_clean(copy, size + 2 - used, words);
-            letters += strlen(copy);
-            used += strlen(copy) + 1;
+            size_t clean = strlen(copy);
+            letters += clean;
+            used += clean + 1;
             for (int i = first; i < count; ++i)
                 lines[i].text = copy;
+            if (wcount && out->word_count + wcount <= MAX_WORDS) {
+                /* text_clean strips leading whitespace, so adjust offsets. */
+                int lead = 0;
+                while (words[lead] == ' ' || words[lead] == '\t')
+                    ++lead;
+                for (int i = first; i < count; ++i) {
+                    lines[i].first_word = out->word_count;
+                    lines[i].word_count = wcount;
+                }
+                for (int k = 0; k < wcount; ++k) {
+                    int start = woff[k] - lead;
+                    if (start < 0)
+                        start = 0;
+                    int end = k + 1 < wcount ? woff[k + 1] - lead : (int)clean;
+                    if (end > (int)clean)
+                        end = (int)clean;
+                    out->words[out->word_count++] = (lrc_word){.at_ms = wtime[k], .bytes = end - start};
+                }
+            }
         }
         row = next;
     }
@@ -238,6 +268,8 @@ lrc *lrc_parse(const char *data, size_t length)
         count = pair_up(lines, count);
     for (int i = 0; i < count; ++i)
         lines[i].at_ms = sooner(lines[i].at_ms, offset);
+    for (int i = 0; i < out->word_count; ++i)
+        out->words[i].at_ms = sooner(out->words[i].at_ms, offset);
     return trim(out, count);
 }
 
@@ -366,6 +398,7 @@ void lrc_free(lrc *lyrics)
 {
     if (!lyrics)
         return;
+    free(lyrics->words);
     free(lyrics->lines);
     free(lyrics->memory);
     free(lyrics->given);
@@ -383,4 +416,44 @@ int lrc_index(const lrc *lyrics, int32_t position_ms)
             high = mid;
     }
     return low - 1;
+}
+
+int lrc_word_at(const lrc *lyrics, int32_t position_ms)
+{
+    int line = lrc_index(lyrics, position_ms);
+    if (!lyrics || line < 0 || line >= lyrics->count)
+        return -1;
+    const lrc_line *l = &lyrics->lines[line];
+    if (!l->word_count)
+        return -1;
+    int low = l->first_word, high = l->first_word + l->word_count;
+    while (low < high) {
+        int mid = (low + high) / 2;
+        if (lyrics->words[mid].at_ms <= position_ms)
+            low = mid + 1;
+        else
+            high = mid;
+    }
+    return low > l->first_word ? low - 1 : -1;
+}
+
+int lrc_word_bytes(const lrc *lyrics, int word)
+{
+    if (!lyrics || word < 0 || word >= lyrics->word_count)
+        return 0;
+    return lyrics->words[word].bytes;
+}
+
+void lrc_write_offset(lrc *lyrics, long offset)
+{
+    if (!lyrics)
+        return;
+    for (int i = 0; i < lyrics->count; ++i) {
+        long at = (long)lyrics->lines[i].at_ms - offset;
+        lyrics->lines[i].at_ms = at < 0 ? 0 : (int32_t)at;
+    }
+    for (int i = 0; i < lyrics->word_count; ++i) {
+        long at = (long)lyrics->words[i].at_ms - offset;
+        lyrics->words[i].at_ms = at < 0 ? 0 : (int32_t)at;
+    }
 }
